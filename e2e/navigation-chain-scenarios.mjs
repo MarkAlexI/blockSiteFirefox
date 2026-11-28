@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { startNavigationHttpFixture } from './navigation-http-fixture.mjs';
 import { inBackground } from './scheduled-expiry-probes.mjs';
+import { navigationRestartScenarios } from './navigation-restart-scenarios.mjs';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(read, accepts, label) {
@@ -182,4 +183,4 @@ export const navigationChainScenarios = [{
       await attach(e, 'daily-navigation-budgets', { first, hashes, final, alternating, elapsed, added, addedMilliseconds });
     });
   }
-}];
+}, ...navigationRestartScenarios];
