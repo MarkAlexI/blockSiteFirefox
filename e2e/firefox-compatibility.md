@@ -1,6 +1,6 @@
-# Firefox Desktop compatibility, 2026-11-07
+# Firefox Desktop compatibility — 5.7.6, 2026-11-29
 
-For 5.6.2, the manifest minimum is **128.0** on both Desktop and Android.
+The 5.7.6 manifest minimum is **128.0** on both Desktop and Android.
 The shared minimum also avoids AMO's `permissions.request` Android warning,
 whose API check reads the Desktop minimum instead of `gecko_android`.
 ESR 115.31 is no longer supported by the current package.
@@ -8,8 +8,9 @@ ESR 115.31 is no longer supported by the current package.
 The current compatibility job exercises Firefox 128.0 ESR on Linux. Historical
 ESR 115.31 observations below apply only to the earlier compatible packages.
 The 5.6.0 Android audit established a manifest-parser failure on 120 and loading
-on 128; full Android 128 functional acceptance remains separate. New 5.6.2
-runtime changes, including native keyboard scenarios 21 and 58, require fresh CI.
+on 128; full Android 128 functional acceptance remains separate. The current
+Desktop group selects 12 scenarios from `scenario-groups.mjs`; the 5.7.6
+candidate requires its own CI run.
 
 ## Observed installation boundary
 
@@ -29,9 +30,9 @@ Mozilla bug 1757293 changed unknown Gecko manifest properties from errors to
 warnings in Firefox 128. Bug 1996829 later backported this to ESR 115.31.0.
 A separate stock ESR 115.31.0 probe installs the signed 5.6.0 XPI, grants host
 access through the native prompt and checks real blocking before and after a
-browser restart. The historical `esr115` harness reuses all seven native bodies
-below. ESR 115 cannot observe `browsingContext.userPromptOpened`; that group
-subscribes to `log.entryAdded` and does not include scenarios that require the
+browser restart. The historical `esr115` harness selects the seven baseline bodies
+01, 05, 06, 07, 21, 25 and 46. ESR 115 cannot observe
+`browsingContext.userPromptOpened`; that group subscribes to `log.entryAdded` and does not include scenarios that require the
 unavailable event. Modern groups keep both subscriptions.
 
 The compatibility decision for 5.6.1 keeps the tested ESR branch and raises
@@ -57,6 +58,11 @@ the actual signed 5.6.0 package, not a signed 5.6.1 release.
 | 21 | Skip/Undo across views, stale A-B-A actions and restart |
 | 25 | Original schedule alarm, one handled occurrence, Focus completion across restart |
 | 46 | Native nested frames, parent accounting and real navigation blocking |
+| 66 | Cold background readiness before extension UI opens |
+| 112 | Two isolated redirect chains through a real background restart |
+| 113 | A newer pending navigation invalidates held redirect authorization |
+| 114 | A late final tab read cannot replace a newer pending navigation |
+| 115 | Real background termination does not trigger a stale redirect fallback |
 
 These bodies are reused without changed deadlines, synthetic alarm dispatch,
 fake clocks, forced JS clicks or test retries. Scenario 25 has sound disabled
@@ -108,7 +114,7 @@ permits that browser. Point `BD_FIREFOX_BINARY` to that ESR binary, keep
 geckodriver 0.35.0, and use `BD_E2E_GROUP=esr115` for both the run and verifier.
 
 The workflow downloads pinned official archives, checks browser and driver SHA-256 hashes,
-builds and unpacks the tracked AMO package, runs all seven scenarios and
+builds and unpacks the tracked AMO package, runs all 12 selected scenarios and
 verifies `results.json`. The final `e2e` job requires the Firefox 128 compatibility job alongside all
 existing Linux groups and both macOS architectures. A new GitHub run is still
 required after committing the patch.

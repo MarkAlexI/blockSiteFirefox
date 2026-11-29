@@ -1,13 +1,13 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.5**
+# Firefox Desktop E2E - BlockDistraction **5.7.6**
 
 ## Current release and upgrade matrix
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **102 = 87 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **115 = 100 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
-The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.5.
+The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
 session deadline and their Stop/completion-sound controls. Existing saved
