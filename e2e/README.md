@@ -4,7 +4,7 @@
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **115 = 100 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **116 = 101 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
@@ -27,6 +27,11 @@ Scenario 95 requires a persistent add-on installation on Firefox.
 
 Scenarios 101–102 cover Main menu navigation, the 1200px layout cap, native
 200% tab zoom, narrow translated forms and genuine toolbar popup sizing.
+
+Scenario 116 measures forty distinct custom redirects with real held HTTP
+301/302 responses, a successful landing and a repeated-pair loop control.
+Every native checkpoint and counter is checked; encoded fragments and
+unrelated Daily Limit millisecond remainders must remain intact.
 
 ## macOS smoke CI
 

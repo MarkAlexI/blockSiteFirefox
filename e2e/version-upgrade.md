@@ -9,7 +9,7 @@ The pin matches the previously packaged 5.6.9 runtime.
 Fresh Options readiness, original Focus deadlines, spent Daily Limits, native
 blocking and the existing Stop/completion-sound controls remain required.
 Existing saved Whitelist rows and their IDs are not rewritten.
-Inventory is **115 = 100 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **116 = 101 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture. Scenario 90 checks new Whitelist
 validation and aliases plus native blocking and retained Focus scope.
 Sections below retain historical matrices.

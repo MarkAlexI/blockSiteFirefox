@@ -9,7 +9,7 @@ The current compatibility job exercises Firefox 128.0 ESR on Linux. Historical
 ESR 115.31 observations below apply only to the earlier compatible packages.
 The 5.6.0 Android audit established a manifest-parser failure on 120 and loading
 on 128; full Android 128 functional acceptance remains separate. The current
-Desktop group selects 12 scenarios from `scenario-groups.mjs`; the 5.7.6
+Desktop group selects 13 scenarios from `scenario-groups.mjs`; the 5.7.6
 candidate requires its own CI run.
 
 ## Observed installation boundary
@@ -63,6 +63,7 @@ the actual signed 5.6.0 package, not a signed 5.6.1 release.
 | 113 | A newer pending navigation invalidates held redirect authorization |
 | 114 | A late final tab read cannot replace a newer pending navigation |
 | 115 | Real background termination does not trigger a stale redirect fallback |
+| 116 | Forty distinct native HTTP hops, safe completion and repeated-pair loop protection |
 
 These bodies are reused without changed deadlines, synthetic alarm dispatch,
 fake clocks, forced JS clicks or test retries. Scenario 25 has sound disabled
@@ -114,7 +115,7 @@ permits that browser. Point `BD_FIREFOX_BINARY` to that ESR binary, keep
 geckodriver 0.35.0, and use `BD_E2E_GROUP=esr115` for both the run and verifier.
 
 The workflow downloads pinned official archives, checks browser and driver SHA-256 hashes,
-builds and unpacks the tracked AMO package, runs all 12 selected scenarios and
+builds and unpacks the tracked AMO package, runs all 13 selected scenarios and
 verifies `results.json`. The final `e2e` job requires the Firefox 128 compatibility job alongside all
 existing Linux groups and both macOS architectures. A new GitHub run is still
 required after committing the patch.
