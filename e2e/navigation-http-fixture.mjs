@@ -7,7 +7,7 @@ export async function startNavigationHttpFixture() {
   let origin;
   const server = createServer((request, response) => {
     const url = new URL(request.url, origin);
-    const entry = { path: url.pathname, at: Date.now() }; requests.push(entry);
+    const entry = { url: url.href, path: url.pathname, at: Date.now() }; requests.push(entry);
     response.on('finish', () => { entry.status = response.statusCode; entry.location = response.getHeader('location') ?? null; });
     response.setHeader('cache-control', 'no-store');
     if (/^\/server\/(301|302)$/.test(url.pathname)) {

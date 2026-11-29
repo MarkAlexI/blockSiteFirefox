@@ -4,7 +4,7 @@
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **116 = 101 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **117 = 102 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
@@ -27,6 +27,12 @@ Scenario 95 requires a persistent add-on installation on Firefox.
 
 Scenarios 101–102 cover Main menu navigation, the 1200px layout cap, native
 200% tab zoom, narrow translated forms and genuine toolbar popup sizing.
+
+Scenario 117 uses an owned temporary runtime to delay successful native
+storage results across a real background restart. It measures message-first,
+navigation-first and same-task first actions, exact replies and retained
+fragments/budgets. Only the temporary worker gains a first-import probe;
+production runtime files and manifest permissions remain unchanged.
 
 Scenario 116 measures forty distinct custom redirects with real held HTTP
 301/302 responses, a successful landing and a repeated-pair loop control.
