@@ -5,6 +5,9 @@ const logger = new Logger('Redirect');
 
 let active = true;
 const initialHref = location.href;
+// Firefox has no Tab.pendingUrl. A replacement navigation fires beforeunload
+// while this document can remain committed waiting for response headers.
+window.addEventListener?.('beforeunload', () => { active = false; });
 window.addEventListener?.('pagehide', () => { active = false; });
 const isCurrentPage = () => active && location.href === initialHref;
 

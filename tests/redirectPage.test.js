@@ -23,7 +23,8 @@ function runPage(sendMessage, href = extensionURL + 'redirect.html?from=example.
     crypto: { randomUUID: () => 'document-token-0001' },
     Logger: class { info() {} error() {} }
   });
-  return { destinations, messages, location, currentTab, tabs, leave: () => listeners.get('pagehide')?.() };
+return { destinations, messages, location, currentTab, tabs, leave: () => listeners.get('pagehide')?.(),
+    beginNavigation: () => listeners.get('beforeunload')?.() };
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -38,6 +39,21 @@ test('a late authorization cannot navigate a page after pagehide', async () => {
   const page = runPage(() => new Promise(resolve => { finish = resolve; }));
   page.leave(); finish({ success: true, to: 'https://chosen.example/' });
   await settle(); assert.deepEqual(page.destinations, []);
+});
+
+test('beforeunload protects a pending visit before pagehide even without native pendingUrl', async () => {
+  for (const outcome of ['success', 'denied', 'closed-channel']) {
+    let resolve, reject;
+    const page = runPage(() => new Promise((done, fail) => { resolve = done; reject = fail; }));
+    const original = page.location.href;
+    page.beginNavigation();
+    if (outcome === 'closed-channel') reject(new Error('Native response channel closed'));
+    else resolve(outcome === 'success' ? { success: true, to: 'https://chosen.example/#target' } : { success: false });
+    await settle();
+    assert.equal(page.location.href, original, 'the old document remains committed');
+    assert.equal(Object.hasOwn(page.currentTab, 'pendingUrl'), false, 'Firefox exposes no pendingUrl');
+    assert.deepEqual(page.destinations, [], outcome);
+  }
 });
 
 test('a changed document URL is not replaced by a delayed authorization or fallback', async () => {

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Avoid recording a redirect or loop block for a document replaced while redirect authorization is being saved.
 - Clear the abandoned redirect checkpoint so a later visit can start normally.
+- Prevent a delayed redirect or fallback from cancelling a new navigation that is still waiting for response headers.
 
 ## [5.7.4] - 2026-11-27
 

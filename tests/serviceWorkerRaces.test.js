@@ -6730,7 +6730,7 @@ test('scheduled focus rolls back if its completion alarm cannot be created', asy
   });
 });
 
-async function withRedirectWorker(callback) {
+async function withRedirectWorker(callback, { session = false } = {}) {
   await withWorker(async context => {
     const { StatisticsManager } = await import('../pro/statisticsManager.js');
     const originalRecord = StatisticsManager.recordRedirect;
@@ -6748,7 +6748,9 @@ async function withRedirectWorker(callback) {
     } finally {
       StatisticsManager.recordRedirect = originalRecord;
     }
-  });
+  }, { configureApi(api) {
+    if (session) api.storage.session = createExtensionApi({ session: {} }).storage.session;
+  } });
 }
 
 test('redirect authorization returns the installed HTTP(S) target with one DNR read and trusted statistics', async () => {
@@ -10628,6 +10630,51 @@ test('redirect worker cancels an obsolete request without replacing a newer pend
   });
 });
 
+
+for (const phase of ['dnr-read', 'tab-read', 'checkpoint']) test(`a loading event cancels redirect authorization during ${phase} without pendingUrl`, async () => {
+  await withRedirectWorker(async ({ api, send, sender, records }) => {
+    const entered = createDeferred(), release = createDeferred();
+    const [object, method] = phase === 'dnr-read' ? [api.declarativeNetRequest, 'getDynamicRules'] :
+      phase === 'tab-read' ? [api.tabs, 'get'] : [api.storage.session, 'set'];
+    const original = object[method]; let claimed = false;
+    object[method] = async function(...args) {
+      const value = await original.apply(this, args);
+      if (!claimed) { claimed = true; entered.resolve(); await release.promise; }
+      return value;
+    };
+    const usage = structuredClone(api.storage.local.data.dailyRuleUsage);
+    const response = send({ type: 'record_redirect' }, sender);
+    try {
+      await entered.promise;
+      assert.equal(Object.hasOwn(api.tabs.values[0], 'pendingUrl'), false);
+      await api.tabs.onUpdated.listeners[0](4, { status: 'loading' }, { ...api.tabs.values[0], status: 'loading' });
+      release.resolve();
+      assert.deepEqual(await response, { success: false, obsolete: true });
+      assert.deepEqual(records, []);
+      assert.deepEqual(api.storage.local.data.dailyRuleUsage, usage, 'loading does not create another accounting sample');
+      assert.equal(api.storage.local.data.statistics?.totalBlocked || 0, 0);
+    } finally { release.resolve(); object[method] = original; await response; }
+  }, { session: phase === 'checkpoint' });
+});
+
+for (const change of ['other-tab-loading', 'same-tab-complete']) test(`redirect navigation epochs preserve a valid authorization across ${change}`, async () => {
+  await withRedirectWorker(async ({ api, send, sender, records, target }) => {
+    const entered = createDeferred(), release = createDeferred(), original = api.declarativeNetRequest.getDynamicRules;
+    api.declarativeNetRequest.getDynamicRules = async function(...args) {
+      const value = await original.apply(this, args); entered.resolve(); await release.promise; return value;
+    };
+    const response = send({ type: 'record_redirect' }, sender);
+    try {
+      await entered.promise;
+      const id = change === 'other-tab-loading' ? 99 : 4;
+      await api.tabs.onUpdated.listeners[0](id, { status: change === 'other-tab-loading' ? 'loading' : 'complete' },
+        { id, url: sender.url, active: false });
+      release.resolve();
+      assert.deepEqual(await response, { success: true, to: target });
+      assert.equal(records.length, 1);
+    } finally { release.resolve(); api.declarativeNetRequest.getDynamicRules = original; await response; }
+  });
+});
 
 test('a closed redirect response channel cannot cause an unhandled failure or count an undelivered redirect', async () => {
   await withRedirectWorker(async ({ api, sender, records }) => {
