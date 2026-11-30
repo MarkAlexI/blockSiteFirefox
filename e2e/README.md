@@ -4,7 +4,7 @@
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **117 = 102 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **118 = 103 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
@@ -39,6 +39,13 @@ Scenario 116 measures forty distinct custom redirects with real held HTTP
 Every native checkpoint and counter is checked; encoded fragments and
 unrelated Daily Limit millisecond remainders must remain intact.
 
+Scenario 118 delays selected actual native `tabs.onUpdated` completion callbacks
+in an owned temporary runtime. It checks completion after an SPA fragment change,
+a stale callback while a newer HTTP chain is loading, and JavaScript revisits
+after completed web/blocked documents. Native arguments, production worker body
+and manifest are preserved; exact counters, URL fragments and unrelated Daily
+Limit millisecond budgets are required.
+
 ## macOS smoke CI
 
 The workflow additionally runs 24 existing acceptance scenarios on Apple Silicon
@@ -50,12 +57,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes seven existing native scenarios
+The additional `compatibility` group executes 15 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
-The `esr115` harness and its trusted native host-permission controls remain for
-historical packages only; the current manifest requires Firefox 128 or newer.
-The inventory remains 73; these are repeated on another browser, not new cases.
+The `esr115` group retains seven historical controls for earlier packages only;
+the current manifest requires Firefox 128 or newer. The overall inventory is
+118; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 ## 5.5.9 CI follow-up (2026-11-03)
