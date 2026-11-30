@@ -2,6 +2,7 @@ import { startupGateScenarios } from './startup-gate-scenarios.mjs';
 import { navigationChainScenarios } from './navigation-chain-scenarios.mjs';
 import { navigationPendingScenarios } from './navigation-pending-scenarios.mjs';
 import { navigationBoundaryScenarios, warmRedirectScenarios } from './navigation-boundary-scenarios.mjs';
+import { warmRedirectCacheScenarios } from './warm-redirect-cache-scenarios.mjs';
 import { focusSoundScenarios } from './focus-sound-scenarios.mjs';
 import { dialogScenarios } from './dialog-scenarios.mjs';
 import { rulePackTelemetryScenarios } from './rule-pack-telemetry-scenarios.mjs';
@@ -321,5 +322,6 @@ scenarios.push(...(await import('./popup-layout-scenarios.mjs')).popupLayoutScen
 
 scenarios.push(...navigationChainScenarios);
 scenarios.push(...navigationBoundaryScenarios, ...warmRedirectScenarios, ...navigationPendingScenarios);
+scenarios.push(...warmRedirectCacheScenarios);
 
 scenarios.push(...startupGateScenarios);

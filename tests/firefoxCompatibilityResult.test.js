@@ -12,6 +12,8 @@ const evidence = (group = 'compatibility') => ({ platform: { platform: 'linux' }
   stats: { passed: compatibilityIdsFor(group).length, failed: 0, blocked: 0, 'not-run': 0, bodiesStarted: compatibilityIdsFor(group).length } });
 
 test('compatibility selection retains native bodies and rejects partial or duplicate inventory', () => {
+  assert.ok(compatibilityIdsFor('compatibility').includes('120'), 'native warm cache must run on the supported minimum');
+  assert.ok(!compatibilityIdsFor('esr115').includes('120'), 'historical unsupported ESR inventory stays separate');
   for (const group of ['compatibility', 'esr115']) {
     const scenarios = compatibilityIdsFor(group).toReversed().map(id => ({ id }));
     assert.deepEqual(selectScenarioGroup([...scenarios, { id: '65' }], group), scenarios);
@@ -53,7 +55,7 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 16);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 17);
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {
