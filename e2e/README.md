@@ -1,5 +1,15 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.6**
 
+Fresh installation waits for both rule migration and the native install Options
+tab before direct fixture seeding. The migration marker alone precedes
+`onInstalled`'s credential initialization: a delayed initial read can otherwise
+overwrite seeded Pro credentials and hide paid controls, as in scenario 63.
+Both conditions share the existing 20-second startup budget. The observed URL
+comes from the installed manifest, including pinned upgrade baselines.
+Persistent restarts retain the migration check and pre-UI DNR observation;
+they do not wait for an install page. Scenario actions, assertions and retries
+are unchanged.
+
 ## Current release and upgrade matrix
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,

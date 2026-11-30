@@ -402,8 +402,17 @@ export class ExtensionHarness {
     this.probe = await this.newPage(`${this.baseUrl}/index.html`);
     assert.equal(await this.probe.evaluate(() => browser.runtime.id), this.id);
     this.phase = 'extension-startup';
-    await equalEventually(() => this.probe.evaluate(async () =>
-      (await browser.storage.local.get('is_migrated_to_local')).is_migrated_to_local), true, 'startup migration', 20_000);
+    await equalEventually(async () => {
+      const migrated = await this.probe.evaluate(async () =>
+        (await browser.storage.local.get('is_migrated_to_local')).is_migrated_to_local);
+      if (migrated !== true) return false;
+      if (restarted) return true;
+      // The migration flag precedes onInstalled's credential/default writes.
+      // Its final install page is the observable boundary before direct seed().
+      // Restarts have no install page and retain the pre-UI DNR observation above.
+      const { contexts } = await this.command('browsingContext.getTree', { maxDepth: 0 });
+      return contexts.some(context => context.url === `${this.baseUrl}/${this.manifest.options_ui.page}`);
+    }, true, restarted ? 'startup migration' : 'startup migration and native install page', 20_000);
     const handles = await this.driver.getAllWindowHandles();
     for (const handle of handles) {
       if (handle === this.probe.context) continue;
