@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createDnrStartupProbe, dnrReadinessReport, assertDnrReadiness, measurementEnvironment } from './dnr-readiness.mjs';
-import { poll } from './fixtures.mjs';
-import { readDnrDocument } from './dnr-document-observation.mjs';
+import { createDnrStartupProbe, measurementEnvironment } from './dnr-readiness.mjs';
+import { observeDnrReadiness } from './dnr-readiness-observer.mjs';
 
 export const dnrReadinessScenarios = [{
   id: '66', persistent: true,
@@ -14,9 +13,10 @@ export const dnrReadinessScenarios = [{
   },
   async run(e) {
     const probe = e.dnrStartupProbe;
-    const report = { schemaVersion: 1, scenario: '66', scope: 'Firefox Desktop persistent process restart; first probe after WebDriver attachment, before extension UI; not earliest restored-tab traffic',
+    const report = { schemaVersion: 2, scenario: '66', scope: 'Firefox Desktop persistent process restart; first probe after WebDriver attachment, before extension UI; not earliest restored-tab traffic',
       version: e.manifest.version, environment: measurementEnvironment(),
-      browser: e.result.browser.browserVersion, beforePid: e.result.browser['moz:processID'], stage: 'positive control' };
+      browser: e.result.browser.browserVersion, beforePid: e.result.browser['moz:processID'],
+      postHttpBlocks: [], stage: 'positive control' };
     assert.ok(Number.isInteger(report.beforePid) && report.beforePid > 0, 'original native Firefox PID');
     const marker = probe.token;
     try {
@@ -36,18 +36,12 @@ export const dnrReadinessScenarios = [{
         probe.startColdLaunch(report.launchedAt);
         const observationFloorAt = Date.now();
         const page = await e.newPage();
-        await e.command('browsingContext.navigate', { context: page.context, url: probe.urls.control, wait: 'none' });
-        const document = await poll(() => readDnrDocument(() => page.evaluate(() => ({
-          url: location.href, documentOrigin: performance.timeOrigin
-        }))), value => {
-          if (!value) return false;
-          const url = new URL(value.url);
-          return value.url.startsWith(e.baseUrl + '/blocked.html') && url.searchParams.get('url') === probe.host &&
-            url.searchParams.get('reason') === 'always';
-        }, 'actual DNR main-frame redirect before extension probe');
-        report.dnr = dnrReadinessReport(probe, { ...document, at: Date.now() }, {
-          extensionOrigin: e.baseUrl, observationFloorAt });
-        assertDnrReadiness(report.dnr);
+        report.dnr = await observeDnrReadiness({ probe, extensionOrigin: e.baseUrl, observationFloorAt,
+          postHttpBlocks: report.postHttpBlocks,
+          readDocument: () => page.evaluate(() => ({ url: location.href, documentOrigin: performance.timeOrigin })),
+          navigateControl: () => e.command('browsingContext.navigate', {
+            context: page.context, url: probe.urls.control, wait: 'none'
+          }) });
         report.stage = 'native DNR observed before extension UI';
       } });
       assert.equal(await e.probe.evaluate(async () =>

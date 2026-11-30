@@ -21,24 +21,36 @@ HTTP errors, stale documents and unrelated extension pages cannot pass the oracl
 The fixture is token-scoped, uncached and limited to 1000 attempts. The existing
 15-second functional observation deadline is unchanged; there is no speed budget.
 
+Firefox observer protocol 2 also handles an extension fallback replacing an
+allowed HTTP target before its 50 ms continuation can run. A matching blocked
+document whose attempt already reached HTTP is recorded in `postHttpBlocks`;
+it is never accepted as DNR proof. The native observer resumes the same ordinary
+HTTP control page, once per blocked document, within the original 15-second
+deadline. It does not open Options, query extension APIs, reload the installation
+or repeat the scenario. Every earlier HTTP receipt is retained, and the unchanged
+oracle still requires a fresh final attempt with no target HTTP receipt and its
+own native blocked document. Repeated fallback-only blocking therefore times out.
+
 | Target | Start and observation scope |
 | --- | --- |
 | Chromium scenario 66, CI `lifecycle` | Native full-process exit/relaunch, same installed profile, 12 restored CPU-pressure tabs plus one active unruled driver. Driver runs during native restore before CDP attachment. An independent observer starts after CDP attachment, before tracing/routes or waiting for CPU pressure. Popup measurement does not wait for DNR readiness. |
-| Firefox Desktop scenario 66, CI `core` | Persistent process quit/relaunch. First controlled navigation starts after WebDriver/BiDi and network setup but before the packaged extension probe, startup polling or Popup. This does not measure the browser's earliest restored-tab traffic. |
+| Firefox Desktop scenario 66, CI `core` and headed Firefox 128 `compatibility` | Persistent process quit/relaunch. First controlled navigation starts after WebDriver/BiDi and network setup but before the packaged extension probe, startup polling or Popup. This does not measure the browser's earliest restored-tab traffic. |
 
 New navigation events may naturally start the background context. The test does
 not claim the background remained asleep, nor identify which initialization phase
 was running when DNR first applied. Firefox's existing enabled static bootstrap
-ruleset is preserved. Firefox Android, Edge, Safari and minimum-version native
-acceptance are outside these runs.
+ruleset is preserved. Firefox Android, Edge and Safari are outside these runs;
+desktop Firefox 128 has its own compatibility acceptance lane.
 
 ## JSON evidence and interpretation
 
 Chromium keeps attachment `cold-startup-popup-measurement`, schema version 2,
 adding independent `dnr` evidence alongside the existing first-response/Popup/input measurements.
 Its `dnrPartial` is retained on failure. Firefox writes
-`test-results/66/cold-startup-dnr-measurement.json`, including partial evidence
-on failure. Existing CI artifact uploads already include both report paths.
+`test-results/66/cold-startup-dnr-measurement.json`, schema version 2, including
+the `postHttpBlocks` journal and partial evidence on failure. Continuation and
+polling overhead are included in its upper bound; compare against a new protocol-2
+baseline, not protocol-1 timings. Existing CI artifact uploads already include both report paths.
 Both record browser/version, process identity and OS/CPU/Node/memory identity.
 
 | DNR field | Interpretation |
@@ -49,6 +61,7 @@ Both record browser/version, process identity and OS/CPU/Node/memory identity.
 | `firstBlockedObservedMs` | Upper bound from launch to confirmed native blocking. Includes observer/setup and polling overhead. |
 | `firstAttemptBlocked` | Whether the first sampled navigation was blocked. |
 | `earlyAllowedRequests` / `allowedRequests` | Count and receipts of attempts that actually reached HTTP before the first block. |
+| `postHttpBlocks` (Firefox) | Native blocked documents observed after their target HTTP receipt, with attempt ID and timestamps. These are continuations, never successful DNR observations. |
 | `observedBeforePopup` (Chromium) | Whether native blocking was confirmed before the Popup command; confirmation is not a gate for that command. |
 
 If the first attempt is blocked, DNR may already have worked earlier. This is not
@@ -84,8 +97,9 @@ Firefox Desktop, inside `e2e` (persistent Developer Edition/Nightly or signed XP
 xvfb-run -a node runner.mjs --headed --filter=66
 ```
 
-`node --test tests/dnrReadiness.test.js` exercises the actual HTTP fixture,
-serialized navigation producer and acceptance/negative controls. It is not a
+`node --test tests/dnrReadiness.test.js tests/dnrReadinessObserver.test.js`
+exercises the actual HTTP fixture, serialized navigation producer and
+acceptance/negative controls, including fallback-only enforcement. It is not a
 native benchmark. Check the delivery checkpoint for checks actually completed;
 listing, syntax and Node tests cannot supply a missing browser measurement.
 
