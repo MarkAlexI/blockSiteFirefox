@@ -493,8 +493,10 @@ export const urlSafetyScenarios = [{
     assert.equal(repaired.syncPending, false);
     assert.equal((await e.state()).dailyRuleUsage.usageSeconds['841:general'], 60);
     const redirected = await e.newPage('http://legacy-redirect.bd-e2e.test/after-repair');
-    await poll(() => redirected.url(), url => url === destination, 'the repaired destination receives a real native redirect');
-    assert.equal(await (redirected.locator ? redirected.locator('h1').textContent() : redirected.text('h1')), 'BD E2E fixture');
+    await poll(() => redirected.evaluate(() => ({ url: location.href, readyState: document.readyState,
+      heading: document.querySelector('h1')?.textContent ?? null })),
+    document => document.url === destination && document.readyState === 'complete' && document.heading === 'BD E2E fixture',
+    'the repaired destination finishes loading its fixture document');
   }
 }];
 
