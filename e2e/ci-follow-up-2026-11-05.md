@@ -23,3 +23,37 @@ No audio backend, browser test, scenario deadline, retry, Mac runner, required
 aggregate or runtime source changed. Extension version remains 5.5.9. A new Linux
 core run must confirm installation and actual native audio scenarios; local
 workflow validation does not establish a successful hosted APT download.
+
+## November 30, 2026: canonical mirror failure
+
+[Run 46421139241](https://github.com/MarkAlexI/blockSiteFirefox/actions/runs/46421139241)
+on `a5f02e056aeb273053d5118bcb36527946966888` still has failed Linux setup
+jobs after reruns: both configured Ubuntu HTTPS endpoints were unavailable,
+and `apt-get update` exited 100 before packaging or any browser scenario.
+The mirror list had discarded the image's default Azure endpoint entirely.
+
+The setup now keeps the two canonical HTTPS mirrors first and restores
+`http://azure.archive.ubuntu.com/ubuntu/` at priority 3. APT tries it only after
+the earlier mirrors fail; existing Ubuntu signing keys and authentication checks
+are preserved. The historical slow Azure path therefore remains a last fallback.
+
+Both Linux setup paths pass transport options directly to every APT invocation:
+one retry and 15-second HTTP/HTTPS timeouts, with update error-mode `any`.
+These reduce the former configured 2 retries/20 seconds and cannot be overridden
+by image config files sorting after `80blockdistraction-ci`. Effective options
+are logged with `apt-config`. Package lists, required installs, browser pins,
+scenario deadlines/retries, runners and aggregate gates are unchanged.
+
+The [APT mirror contract](https://manpages.debian.org/trixie/apt/apt-transport-mirror.1.en.html)
+defines priority order and automatic failover. The
+[runner image configuration](https://github.com/actions/runner-images/blob/main/images/ubuntu/scripts/build/configure-apt.sh)
+also documents late config files overriding earlier transport settings. The old
+run did not log its effective options, so an actual override in that run is not
+claimed.
+
+The same source already passed headed Firefox 128 **15/15**, including cold DNR
+66, in [run 46428644957](https://github.com/MarkAlexI/blockSiteFirefox/actions/runs/46428644957).
+Overdue **1/1** and upgrade **2/2** also passed. That run was subsequently
+cancelled; its partial core/lifecycle/macOS results do not supply a full green CI.
+The setup change still needs its own complete hosted run. Local APT failover
+controls validate the transport path, not public mirror availability.

@@ -38,21 +38,23 @@ jobs:
         env:
           BD_E2E_GROUP: ${{ matrix.group }}
         run: |
-          # The default Azure mirror stalled while installing PulseAudio in
-          # run 41916846967. Keep signed APT packages and bound mirror transport.
+          # Prefer the canonical HTTPS mirrors, but retain the image's Azure
+          # mirror as a last fallback when both canonical endpoints fail.
           test -f /etc/apt/apt-mirrors.txt
-          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\n' |
+          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' |
             sudo tee /etc/apt/apt-mirrors.txt
-          sudo tee /etc/apt/apt.conf.d/80blockdistraction-ci <<'APT'
-          Acquire::Retries "2";
-          Acquire::http::Timeout "20";
-          Acquire::https::Timeout "20";
-          APT::Update::Error-Mode "any";
-          APT
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 xvfb xauth openssl openbox x11-utils xdotool
+          # CLI options cannot be replaced by later image apt.conf.d files.
+          apt_options=(
+            -o Acquire::Retries=1
+            -o Acquire::http::Timeout=15
+            -o Acquire::https::Timeout=15
+            -o APT::Update::Error-Mode=any
+          )
+          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout APT::Update::Error-Mode
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 xvfb xauth openssl openbox x11-utils xdotool
           if [ "$BD_E2E_GROUP" = core ] || [ "$BD_E2E_GROUP" = upgrade ]; then
-            sudo apt-get install --no-install-recommends -y pulseaudio
+            sudo apt-get "${apt_options[@]}" install --no-install-recommends -y pulseaudio
           fi
           mkdir -p "$RUNNER_TEMP/bd-firefox"
           cd "$RUNNER_TEMP/bd-firefox"
@@ -236,16 +238,17 @@ jobs:
         timeout-minutes: 5
         run: |
           test -f /etc/apt/apt-mirrors.txt
-          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\n' |
+          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' |
             sudo tee /etc/apt/apt-mirrors.txt
-          sudo tee /etc/apt/apt.conf.d/80blockdistraction-ci <<'APT'
-          Acquire::Retries "2";
-          Acquire::http::Timeout "20";
-          Acquire::https::Timeout "20";
-          APT::Update::Error-Mode "any";
-          APT
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 openssl xvfb xauth openbox x11-utils xdotool
+          apt_options=(
+            -o Acquire::Retries=1
+            -o Acquire::http::Timeout=15
+            -o Acquire::https::Timeout=15
+            -o APT::Update::Error-Mode=any
+          )
+          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout APT::Update::Error-Mode
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 openssl xvfb xauth openbox x11-utils xdotool
       - name: Install pinned Firefox ${{ matrix.archive }} and geckodriver 0.35.0
         timeout-minutes: 3
         run: |
