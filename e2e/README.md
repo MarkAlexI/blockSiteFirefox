@@ -14,7 +14,7 @@ are unchanged.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **118 = 103 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **119 = 104 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
@@ -56,6 +56,14 @@ after completed web/blocked documents. Native arguments, production worker body
 and manifest are preserved; exact counters, URL fragments and unrelated Daily
 Limit millisecond budgets are required.
 
+Scenario 119 repeats that strict protocol over native loopback HTTPS, including
+real held TLS response headers, same-document fragments, stale completion and
+post-block JavaScript revisits. The server records encryption and the negotiated
+TLS version for every request. Firefox trusts a disposable fixture CA only in its
+owned profile; Chromium permits only the ephemeral leaf's SPKI at launch. No global
+certificate bypass, new production permission, deadline or retry is added.
+The TLS fixture and its Node tests require OpenSSL; `BD_OPENSSL` selects the executable.
+
 ## macOS smoke CI
 
 The workflow additionally runs 24 existing acceptance scenarios on Apple Silicon
@@ -67,12 +75,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 15 selected scenarios
+The additional `compatibility` group executes 16 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-118; compatibility repeats those bodies on another browser.
+119; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 ## 5.5.9 CI follow-up (2026-11-03)

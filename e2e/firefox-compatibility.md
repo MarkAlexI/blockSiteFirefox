@@ -9,7 +9,7 @@ The current compatibility job exercises Firefox 128.0 ESR on Linux. Historical
 ESR 115.31 observations below apply only to the earlier compatible packages.
 The 5.6.0 Android audit established a manifest-parser failure on 120 and loading
 on 128; full Android 128 functional acceptance remains separate. The current
-Desktop group selects 15 scenarios from `scenario-groups.mjs`; the 5.7.6
+Desktop group selects 16 scenarios from `scenario-groups.mjs`; the 5.7.6
 candidate requires its own CI run.
 
 ## Observed installation boundary
@@ -66,13 +66,15 @@ the actual signed 5.6.0 package, not a signed 5.6.1 release.
 | 116 | Forty distinct native HTTP hops, safe completion and repeated-pair loop protection |
 | 117 | Native cold message/navigation callbacks overlap held storage results in a temporary instrumented runtime |
 | 118 | Completed web/blocked visits permit JS revisits; delayed native completion cannot erase a newer redirect chain |
+| 119 | The same strict completion, revisit, fragment and exact-budget checks over native loopback TLS |
 
 Scenario 117 adds a first-import probe only to an owned temporary copy of the
 background module. Its manifest and production worker body remain identical;
 actual storage success results are delayed without top-level await, synthetic
-events or new permissions. Scenario 118 uses its own temporary first-import
+events or new permissions. Scenarios 118 and 119 use their own temporary first-import
 callback-delivery probe, retaining the real native arguments and the complete
-production body. The other scenarios use the ordinary packaged runtime.
+production body. Scenario 119 additionally trusts a disposable loopback CA only in
+the owned profile, with native certificate validation enabled. The other scenarios use the ordinary packaged runtime.
 
 These bodies are reused without changed deadlines, synthetic alarm dispatch,
 fake clocks, forced JS clicks or test retries. Scenario 25 has sound disabled

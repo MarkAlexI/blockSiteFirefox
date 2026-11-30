@@ -53,7 +53,7 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 15);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 16);
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {

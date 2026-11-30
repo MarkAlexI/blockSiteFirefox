@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 
+export function requireNavigationCompletionTransport(e) {
+  const protocol = new URL(e.urls.start).protocol;
+  assert.ok(['http:', 'https:'].includes(protocol));
+  assert.equal(e.transport.protocol, protocol);
+  assert.equal(e.transport.origin, new URL(e.urls.start).origin);
+  for (const url of Object.values(e.urls)) assert.equal(new URL(url).origin, e.transport.origin,
+    'every protected source, target and revisit uses the selected transport');
+  assert.ok(e.requests.length > 0, 'actual server requests are required');
+  if (protocol === 'https:') {
+    assert.match(e.transport.tls?.certificateSha256, /^[0-9a-f]{64}$/);
+    assert.match(e.transport.tls?.caSha256, /^[0-9a-f]{64}$/);
+    assert.match(e.transport.tls?.spki, /^[A-Za-z0-9+/]{43}=$/);
+  } else assert.equal(e.transport.tls, null);
+  for (const request of e.requests) {
+    assert.equal(request.encrypted, protocol === 'https:', 'native transport is measured at the server socket');
+    if (protocol === 'https:') assert.match(request.tlsProtocol, /^TLSv1\.[23]$/);
+    else assert.equal(request.tlsProtocol, null);
+  }
+}
+
 export function requireNavigationCompletionEvidence(e) {
+  requireNavigationCompletionTransport(e);
   assert.equal(e.provenance?.manifestUnchanged, true);
   assert.equal(e.provenance?.workerBodyUnchanged, true);
   assert.deepEqual(e.provenance.changes, ['scripts/service_worker.js', 'scripts/r09-completion-gate.js']);

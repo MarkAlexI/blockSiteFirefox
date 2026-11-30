@@ -358,17 +358,20 @@ export class ExtensionHarness {
             .getService(Components.interfaces.nsIEnvironment).get('TZ'));
         assert.equal(launchEvidence.processTimezone, timezone, 'Firefox process inherits requested TZ');
       }
-      const trusted = await this.driver.executeScript(base64 => {
-        const interfaces = Components.interfaces;
-        const db = Components.classes['@mozilla.org/security/x509certdb;1']
-          .getService(interfaces.nsIX509CertDB);
-        const cert = db.addCertFromBase64(base64, 'C,,');
-        return db.isCertTrusted(cert, interfaces.nsIX509Cert.CA_CERT,
-          interfaces.nsIX509CertDB.TRUSTED_SSL);
-      }, this.proxy.ca.replace(/-----[^-]+-----|\s/g, ''));
-      assert.equal(trusted, true, 'loopback fixture CA trusted in the disposable profile');
+      for (const certificate of [this.proxy.ca, ...(this.config.fixtureCaCertificates || [])]) {
+        const trusted = await this.driver.executeScript(base64 => {
+          const interfaces = Components.interfaces;
+          const db = Components.classes['@mozilla.org/security/x509certdb;1']
+            .getService(interfaces.nsIX509CertDB);
+          const cert = db.addCertFromBase64(base64, 'C,,');
+          return db.isCertTrusted(cert, interfaces.nsIX509Cert.CA_CERT,
+            interfaces.nsIX509CertDB.TRUSTED_SSL);
+        }, certificate.replace(/-----[^-]+-----|\s/g, ''));
+        assert.equal(trusted, true, 'loopback fixture CA trusted in the disposable profile');
+      }
       this.result.networkFixture = { transport: 'loopback HTTP + HTTPS CONNECT',
-        certificateValidation: true, profileCaTrusted: trusted };
+        certificateValidation: true, profileCaTrusted: true,
+        additionalProfileCaCertificates: this.config.fixtureCaCertificates?.length || 0 };
     } finally { await this.driver.setContext(firefox.Context.CONTENT); }
     this.phase = 'network-setup';
     this.bidi = await this.driver.getBidi();

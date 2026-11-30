@@ -18,21 +18,32 @@ async function until(read, accepts, label) {
 const assignment = (listId, daily = false) => ({ listId, disabledByUser: false,
   blockingMode: daily ? 'daily_limit' : 'always', schedule: null, dailyLimit: daily ? { minutes: 10 } : null });
 
-export const navigationCompletionScenarios = [{
-  id: '118', nativeCompletion: true,
-  title: 'Navigation completion: native stale callbacks preserve a newer chain and completed visits allow JavaScript revisits',
+export const navigationCompletionScenarios = ['http:', 'https:'].map(protocol => ({
+  id: protocol === 'https:' ? '119' : '118', nativeCompletion: true, secureCompletion: protocol === 'https:',
+  title: `${protocol === 'https:' ? 'HTTPS navigation' : 'Navigation'} completion: native stale callbacks preserve a newer chain and completed visits allow JavaScript revisits`,
   async prepare(e) {
     const source = path.resolve(process.env.BD_EXTENSION_PATH || fileURLToPath(new URL('..', import.meta.url)));
     const runtime = await createNavigationCompletionRuntime(source);
     e.navigationCompletionRuntime = runtime; e.config.extensionSource = runtime.directory;
     const close = e.close.bind(e);
-    e.close = async () => { try { await close(); } finally { await runtime.close(); } };
+    e.close = async () => {
+      try { await close(); }
+      finally { try { await e.navigationCompletionFixture?.close(); } finally { await runtime.close(); } }
+    };
+    if (protocol === 'https:') {
+      const fixture = await startNavigationCompletionFixture({ protocol });
+      e.navigationCompletionFixture = fixture;
+      e.config.fixtureCaCertificates = [fixture.tls.ca];
+    }
   },
   async run(e) {
     assert.ok(e.navigationCompletionRuntime, 'explicit temporary callback-latency runtime required');
-    const server = await startNavigationCompletionFixture(); e.navigationFixture = server;
+    const server = e.navigationCompletionFixture || await startNavigationCompletionFixture({ protocol });
+    assert.equal(server.protocol, protocol); e.navigationFixture = server;
     const evidence = { provenance: e.navigationCompletionRuntime.provenance, urls: server.urls,
-      requests: server.requests, snapshots: {}, scriptNavigations: [] };
+      transport: { protocol, origin: server.origin, tls: server.tls ? {
+        caSha256: server.tls.caSha256, certificateSha256: server.tls.certificateSha256, spki: server.tls.spki
+      } : null }, requests: server.requests, snapshots: {}, scriptNavigations: [] };
     let observer, primary;
     const probe = () => inBackground(e, view => view.__bdNavigationCompletion.read());
     const read = async () => ({ ...await observer.evaluate(readNavigationRestartObserver), probe: await probe() });
@@ -147,4 +158,4 @@ export const navigationCompletionScenarios = [{
     }
     if (primary) throw primary;
   }
-}];
+}));
