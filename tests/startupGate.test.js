@@ -7,6 +7,8 @@ import { readFile, access } from 'node:fs/promises';
 import { installStartupGate } from '../e2e/startup-gate-probe.mjs';
 import { createStartupGateRuntime } from '../e2e/startup-gate-runtime.mjs';
 import { requireStartupGateEvidence } from '../e2e/startup-gate-evidence.mjs';
+import { waitForStartupGateCompletion } from '../e2e/startup-gate-completion.mjs';
+import { createRedirectNavigationGuard } from '../utils/redirectAuthorization.js';
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function probeFixture() {
@@ -77,6 +79,50 @@ test('temporary startup runtime preserves the exact production worker body, mani
     assert.notEqual(fixture.provenance.sourceWorkerSha256,fixture.provenance.instrumentedWorkerSha256);
   } finally { await fixture.close(); }
   await assert.rejects(access(fixture.directory));
+});
+
+test('startup final observation waits for production guard cleanup after the tab already reports complete', async () => {
+  const saved = {}, key = 'redirectNavigationChainsV1', runtimeApi = { getURL: name => 'chrome-extension://owned/' + name };
+  const target = 'https://allowed.example/landing#cold%2Ffragment';
+  const tab = { id: 7, url: runtimeApi.getURL('redirect.html?from=blocked&to=allowed'), status: 'complete' };
+  let holdRead = false, entered, release;
+  const captured = new Promise(resolve => { entered = resolve; });
+  const pendingNativeRead = new Promise(resolve => { release = resolve; });
+  const guard = createRedirectNavigationGuard({ runtimeApi,
+    tabsApi: { async get() { if (holdRead) { entered(); await pendingNativeRead; } return { ...tab }; } },
+    sessionStorage: { async get(name) { return { [name]: structuredClone(saved[name]) }; },
+      async set(patch) { Object.assign(saved, structuredClone(patch)); } } });
+  await guard.authorize({ tab: { id: tab.id }, url: tab.url, documentId: 'real-guard-model-document' },
+    { from: 'blocked', to: target });
+  tab.url = target; holdRead = true;
+  const completion = guard.completed(tab.id, target);
+  let reads = 0, elapsed = 0;
+  try {
+    await captured;
+    const final = await waitForStartupGateCompletion(async () => {
+      if (++reads === 2) { release(); await completion; }
+      return { probe: { replies: [1, 2, 3, 4, 5], events: [{ kind: 'released' }] },
+        tabs: [{ ...tab }], state: { statistics: { totalRedirects: 1 } }, chains: structuredClone(saved[key]) };
+    }, { tabId: tab.id, target, totalRedirects: 1 },
+    { now: () => elapsed, sleep: async ms => { elapsed += ms; } });
+    assert.equal(reads, 2, 'a complete native-style tab cannot make the unfinished production guard final');
+    assert.equal(elapsed, 50, 'only ordinary bounded observation is repeated');
+    assert.deepEqual(final.chains, {}); assert.deepEqual(saved[key], {});
+  } finally { release(); await completion; }
+});
+
+test('startup completion keeps the original deadline and fails if a checkpoint never clears', async () => {
+  let elapsed = 0, reads = 0;
+  const target = 'https://allowed.example/landing#cold%2Ffragment';
+  await assert.rejects(waitForStartupGateCompletion(async () => {
+    reads++;
+    return { probe: { replies: [1, 2, 3, 4, 5], events: [{ kind: 'released' }] },
+      tabs: [{ id: 7, url: target, status: 'complete' }], state: { statistics: { totalRedirects: 1 } },
+      chains: { 7: { hops: ['unfinished'] } } };
+  }, { tabId: 7, target, totalRedirects: 1 },
+  { now: () => elapsed, sleep: async ms => { elapsed += ms; } }), /checkpoint cleanup/);
+  assert.equal(elapsed, 15000, 'no new timeout or scenario retry budget');
+  assert.equal(reads, 300); assert.equal(elapsed / reads, 50);
 });
 
 // Constructed report controls validate the oracle, not a native extension.

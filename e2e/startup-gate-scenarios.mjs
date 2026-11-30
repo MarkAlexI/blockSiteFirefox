@@ -10,6 +10,7 @@ import { installStartupObserver, resetStartupObserver, triggerStartupProducer, r
   releaseStartupObserver, removeStartupObserver } from './startup-gate-probe.mjs';
 import { createStartupGateRuntime } from './startup-gate-runtime.mjs';
 import { requireStartupGateEvidence } from './startup-gate-evidence.mjs';
+import { waitForStartupGateCompletion } from './startup-gate-completion.mjs';
 import { COLD_SCHEDULE, coldMetadata, coldRequests } from './cold-message.mjs';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -98,11 +99,9 @@ export const startupGateScenarios = [{
         await delay(100); item.held = await read();
         assert.deepEqual(item.held.probe.replies, [], 'first callbacks cannot return stale defaults');
         await observer.evaluate(releaseStartupObserver);
-        item.final = await until(read, value => value.probe.replies.length === 5 &&
-          value.probe.events.some(event => event.kind === 'released') &&
-          value.tabs.some(tab => tab.id === tabId && tab.url === target && tab.status === 'complete') &&
-          value.state.statistics.totalRedirects === before.statistics.totalRedirects + 1,
-        'first replies and native navigation complete after genuine storage results');
+        item.final = await waitForStartupGateCompletion(read, {
+          tabId, target, totalRedirects: before.statistics.totalRedirects + 1
+        });
         item.afterNative = await backend.read({ inspectRealm: true });
         await backend.finish(); await backend.close(); backend = null;
         await observer.evaluate(async () => (globalThis.browser || chrome).storage.session.remove('__bdH03StartupGate'));
