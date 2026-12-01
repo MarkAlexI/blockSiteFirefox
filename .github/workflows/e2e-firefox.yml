@@ -38,19 +38,18 @@ jobs:
         env:
           BD_E2E_GROUP: ${{ matrix.group }}
         run: |
-          # Prefer the canonical HTTPS mirrors, but retain the image's Azure
-          # mirror as a last fallback when both canonical endpoints fail.
-          test -f /etc/apt/apt-mirrors.txt
-          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' |
-            sudo tee /etc/apt/apt-mirrors.txt
+          # Keep the image's cloud-local mirror first and its official fallbacks.
+          # External-first lists exhausted setup in run 46651422741.
+          cat /etc/apt/apt-mirrors.txt
           # CLI options cannot be replaced by later image apt.conf.d files.
           apt_options=(
             -o Acquire::Retries=1
             -o Acquire::http::Timeout=15
             -o Acquire::https::Timeout=15
+            -o Acquire::Languages=none
             -o APT::Update::Error-Mode=any
           )
-          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout APT::Update::Error-Mode
+          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout Acquire::Languages APT::Update::Error-Mode
           sudo apt-get "${apt_options[@]}" update
           sudo apt-get "${apt_options[@]}" install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 xvfb xauth openssl openbox x11-utils xdotool
           if [ "$BD_E2E_GROUP" = core ] || [ "$BD_E2E_GROUP" = upgrade ]; then
@@ -237,16 +236,16 @@ jobs:
       - name: Install Linux browser dependencies
         timeout-minutes: 5
         run: |
-          test -f /etc/apt/apt-mirrors.txt
-          printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:3\n' |
-            sudo tee /etc/apt/apt-mirrors.txt
+          # Use the same cloud-local-first mirror order as the main Linux job.
+          cat /etc/apt/apt-mirrors.txt
           apt_options=(
             -o Acquire::Retries=1
             -o Acquire::http::Timeout=15
             -o Acquire::https::Timeout=15
+            -o Acquire::Languages=none
             -o APT::Update::Error-Mode=any
           )
-          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout APT::Update::Error-Mode
+          apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout Acquire::Languages APT::Update::Error-Mode
           sudo apt-get "${apt_options[@]}" update
           sudo apt-get "${apt_options[@]}" install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 openssl xvfb xauth openbox x11-utils xdotool
       - name: Install pinned Firefox ${{ matrix.archive }} and geckodriver 0.35.0

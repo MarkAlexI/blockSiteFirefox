@@ -164,6 +164,14 @@ the current manifest requires Firefox 128 or newer. The overall inventory is
 123; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
+Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror
+order and official fallbacks. The mirror transport restarts selection for each
+file; forcing external archives first can exhaust setup while the cloud mirror
+works. Every APT call uses command-line overrides: one retry, 15-second
+connect/inactivity timeouts, no index translations and a required error on any
+incomplete update. Effective values and the mirror list are logged. The Firefox
+128 dependency step retains its five-minute budget; scenario deadlines are unchanged.
+
 ## 5.5.9 CI follow-up (2026-11-03)
 
 The new upgrade rule-action control attempted editing during the intentionally
