@@ -5,6 +5,30 @@ import { installWindowObserver, readWindowObserver, removeWindowObserver, window
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Tab removal and DNR installation can precede the final queued foreground
+// accounting write. Freeze the budget only after that owner has been released.
+export function isFrameExpirySettled(value, scheduledTime, now = Date.now()) {
+  const sample = value.state.dailyRuleUsage.lastSample;
+  return value.state.dailyRuleUsage.usageSeconds['21:general'] >= 60 &&
+    (sample === null || sample?.assignmentKeys?.length === 0) &&
+    same(value.state.dnr.map(rule => rule.id).sort((a, b) => a - b), [21, 22]) &&
+    value.live === false && value.deadline === null &&
+    value.observation.history.some(event => event.kind === 'frame-alarm' &&
+      event.alarm.name === 'daily_limit_deadline' && event.alarm.scheduledTime === scheduledTime) &&
+    now - (value.observation.history.at(-1)?.at || 0) >= 200;
+}
+
+export function assertFrameUsagePreserved(baseline, snapshots, events) {
+  const budget = value => ({ usageSeconds: value.usageSeconds,
+    usageRemaindersMs: value.usageRemaindersMs || {} });
+  for (const value of [...snapshots, ...events.filter(event => event.kind === 'usage').map(event => event.value)]) {
+    assert.deepEqual(budget(value), budget(baseline), 'embedded exhausted documents preserve every spent millisecond');
+    assert.ok(value.lastSample === null || value.lastSample?.assignmentKeys?.length === 0,
+      'an exhausted embedded document never becomes the foreground accounting owner');
+  }
+}
+
 async function eventually(read, check, label, timeout = 15_000) {
   const deadline = Date.now() + timeout;
   let last;
@@ -151,15 +175,16 @@ export const frameScenarios = [{
       assert.deepEqual(evidence.charged.dnr, [22]);
       // Stay foreground: the existing native deadline, without another intent,
       // must exhaust the rule, install DNR and close this actual top-level tab.
-      evidence.expiry = await eventually(async () => ({ state: await e.state(), observation: await observation(), live: await options.evaluate(async id => {
+      evidence.expiry = await eventually(async () => ({ state: await e.state(), observation: await observation(),
+        deadline: await options.evaluate(async () => {
+          const api = globalThis.browser || chrome;
+          return await api.alarms.get('daily_limit_deadline') || null;
+        }), live: await options.evaluate(async id => {
         const api = globalThis.browser || chrome;
         return (await api.tabs.query({})).some(tab => tab.id === id);
-      }, target.tabId) }), value => value.state.dailyRuleUsage.usageSeconds['21:general'] >= 60 &&
-        same(value.state.dnr.map(rule => rule.id).sort((a, b) => a - b), [21, 22]) && !value.live &&
-        value.observation.history.some(event => event.kind === 'frame-alarm' && event.alarm.name === 'daily_limit_deadline' &&
-          event.alarm.scheduledTime === evidence.charged.deadline.scheduledTime),
+      }, target.tabId) }), value => isFrameExpirySettled(value, evidence.charged.deadline.scheduledTime),
       'native Daily Limit deadline installs DNR and closes only its top-level tab', 35_000);
-      const exhaustedUsage = evidence.expiry.state.dailyRuleUsage.usageSeconds;
+      const exhaustedUsage = evidence.expiry.state.dailyRuleUsage;
       const exhausted = await e.newPage(urls.main);
       const exhaustedId = await options.evaluate(async url => {
         const api = globalThis.browser || chrome;
@@ -176,7 +201,6 @@ export const frameScenarios = [{
       evidence.afterBlocking = await options.evaluate(frameSnapshot, exhaustedId);
       assertFrameTree(evidence.afterBlocking, urls);
       const final = await e.state();
-      assert.deepEqual(final.dailyRuleUsage.usageSeconds, exhaustedUsage, 'embedded exhausted document preserves the native spent budget');
       for (const key of ['credentials', 'rules', 'ruleLists', 'activeRuleListId', 'rulesGeneration', 'ruleRevisions', 'ruleListRevisions', 'focusSession']) assert.deepEqual(final[key], stable[key], key + ' unchanged');
       assert.deepEqual(final.pendingDailyUsageRemaps, []);
       const popup = await e.openPopup();
@@ -185,7 +209,10 @@ export const frameScenarios = [{
         const status = row?.querySelector('.daily-limit-status, .rule-daily-limit-popup');
         return { exhausted: Boolean(status?.classList.contains('limit-reached')), values: status?.textContent.match(/^([\d.]+)\s*\/\s*(\d+)/)?.slice(1) || null };
       }), value => value.exhausted && same(value.values, ['1', '1']), 'Options/Popup exhausted reader');
-      evidence.final = final;
+      evidence.final = await e.state();
+      assertFrameUsagePreserved(exhaustedUsage, [evidence.exhaustedFrames.dailyRuleUsage,
+        evidence.afterBlocking.dailyRuleUsage, final.dailyRuleUsage, evidence.final.dailyRuleUsage],
+      (await observation()).history.slice(evidence.expiry.observation.history.length));
     } finally {
       try { evidence.history = await observation(); assert.equal(evidence.history.overflow, false); }
       finally {

@@ -17,6 +17,14 @@ unrelated query text, native blocking and unchanged Focus path/port scope.
 Inventory is **123 = 108 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
+Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
+clearing the deadline and releasing the last foreground accounting owner. The
+same 35-second deadline applies. Later snapshots and passive usage writes must
+preserve whole seconds and millisecond remainders, with no rounding or tolerance.
+This lets the final real foreground sample finish before exhausted iframe and
+main-frame controls begin. Production accounting and permissions are unchanged;
+macOS arm64 must verify the candidate in its own CI.
+
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
