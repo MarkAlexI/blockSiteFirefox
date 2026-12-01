@@ -9,7 +9,7 @@ The current compatibility job exercises Firefox 128.0 ESR on Linux. Historical
 ESR 115.31 observations below apply only to the earlier compatible packages.
 The 5.6.0 Android audit established a manifest-parser failure on 120 and loading
 on 128; full Android 128 functional acceptance remains separate. The current
-Desktop group selects 18 scenarios from `scenario-groups.mjs`; the 5.7.6
+Desktop group selects 19 scenarios from `scenario-groups.mjs`; the 5.7.6
 candidate requires its own CI run.
 
 ## Observed installation boundary
@@ -69,6 +69,7 @@ the actual signed 5.6.0 package, not a signed 5.6.1 release.
 | 119 | The same strict completion, revisit, fragment and exact-budget checks over native loopback TLS |
 | 120 | Native warm 301/302 HTTP cache over loopback TLS; Basic and exhausted Daily Limits, passive BiDi cache proof, no protected HTML execution, exact counters/fragments/millisecond budgets |
 | 121 | Raw native webRequest main/subframe and parent IDs compared with real three-level HTTP documents; top-level blocking, retained fragments/parent documents and exact budgets |
+| 122 | Native request/webNavigation/tabs trace across document replacement and same-document history/hash; a real old-document beacon response arrives after a new Basic/Daily blocked page, exact budgets and counters |
 
 Scenario 117 adds a first-import probe only to an owned temporary copy of the
 background module. Its manifest and production worker body remain identical;
@@ -79,9 +80,13 @@ production body. Scenario 119 additionally trusts a disposable loopback CA only 
 the owned profile, with native certificate validation enabled. Scenario 120 also
 trusts only its own loopback CA and observes native BiDi network events without
 interception or cache changes; it uses the ordinary packaged runtime. The other
-scenarios use the ordinary packaged runtime, except 121, whose disposable manifest
+scenarios use the ordinary packaged runtime, except121/122. Scenario121's disposable manifest
 adds read-only `webRequest` solely for the native request journal. Its worker and
 all other runtime files are byte-identical, and the product manifest is unchanged.
+Scenario122 also adds read-only webNavigation in its disposable manifest. Its worker
+and every other runtime file remain identical. Document IDs are required on
+Firefox153+;128 independently proves document replacement with native frame0,
+DOM tokens and performance.timeOrigin. No cross-API clock ordering is assumed.
 Scenario 46 continues to exercise the ordinary package. Scenario 121 covers HTTP
 origins on separate loopback ports; other cross-site/OOPIF and worker requests
 are separate cases.

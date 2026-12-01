@@ -26,6 +26,7 @@ import { multiWindowScenarios } from './multi-window-scenarios.mjs';
 import { sessionRestoreScenarios } from './session-restore-scenarios.mjs';
 import { frameScenarios } from './frame-scenarios.mjs';
 import { frameRequestScenarios } from './frame-request-scenarios.mjs';
+import { navigationTraceScenarios } from './navigation-trace-scenarios.mjs';
 import { coldMessageScenarios } from './cold-message-scenarios.mjs';
 import { proFeedbackScenarios } from './pro-feedback-scenarios.mjs';
 import { popupTabTargetScenarios } from './popup-tab-target-scenarios.mjs';
@@ -325,5 +326,6 @@ scenarios.push(...navigationChainScenarios);
 scenarios.push(...navigationBoundaryScenarios, ...warmRedirectScenarios, ...navigationPendingScenarios);
 scenarios.push(...warmRedirectCacheScenarios);
 scenarios.push(...frameRequestScenarios);
+scenarios.push(...navigationTraceScenarios);
 
 scenarios.push(...startupGateScenarios);
