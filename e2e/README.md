@@ -14,7 +14,7 @@ are unchanged.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **120 = 105 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **121 = 106 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
@@ -79,6 +79,23 @@ rule aliasing. No runtime instrumentation, new permission, timeout or retry is a
 The same body runs in core and the pinned Firefox 128 compatibility job.
 Node checks and local headless runs are separate from fresh headed CI acceptance.
 
+Scenario 121 records native `webRequest` document types, frame IDs and parent
+IDs for a main document, direct iframe and nested iframe. Three real HTTP
+loopback origins use distinct ports and `no-store` responses. Native scripting
+IDs and DOM nesting independently check the raw request journal, retaining full
+frame ID numbers without 32-bit coercion. Top-level middle/leaf controls precede
+active Basic and exhausted Daily Limit checks: embedded documents and the parent
+must remain intact, while top-level targets are blocked exactly once. Encoded
+fragments, parent timeOrigin and exact 123417/43991/60000ms budgets are checked.
+
+Only the disposable test manifest gains read-only `webRequest`. Every other
+runtime byte, including the worker, remains identical; the product manifest and
+permissions are unchanged. Existing scenario 46 retains unmodified-package
+acceptance. Scenario 121 runs in core and Firefox 128 compatibility, using the
+same body and deadlines. This is HTTP/cross-origin-port coverage, not all
+cross-site/OOPIF, HTTPS, worker subrequest or mobile variations. Local headless
+native results do not replace the candidate's own headed CI.
+
 ## macOS smoke CI
 
 The workflow additionally runs 24 existing acceptance scenarios on Apple Silicon
@@ -90,12 +107,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 17 selected scenarios
+The additional `compatibility` group executes 18 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-120; compatibility repeats those bodies on another browser.
+121; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 ## 5.5.9 CI follow-up (2026-11-03)
