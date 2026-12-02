@@ -32,6 +32,7 @@ import { dnrMainFrameScenarios } from './dnr-main-frame-scenarios.mjs';
 import { dnrAllowAllScenarios } from './dnr-allow-all-scenarios.mjs';
 import { dnrHeaderScenarios } from './dnr-headers-scenarios.mjs';
 import { dnrPeerScenarios } from './dnr-peers-scenarios.mjs';
+import { dnrResponseScenarios } from './dnr-response-scenarios.mjs';
 import { coldMessageScenarios } from './cold-message-scenarios.mjs';
 import { proFeedbackScenarios } from './pro-feedback-scenarios.mjs';
 import { popupTabTargetScenarios } from './popup-tab-target-scenarios.mjs';
@@ -336,5 +337,6 @@ scenarios.push(...dnrPriorityScenarios);
 scenarios.push(...dnrMainFrameScenarios, ...dnrAllowAllScenarios);
 scenarios.push(...dnrHeaderScenarios);
 scenarios.push(...dnrPeerScenarios);
+scenarios.push(...dnrResponseScenarios);
 
 scenarios.push(...startupGateScenarios);

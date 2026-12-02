@@ -1,5 +1,31 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.6**
 
+## Response header conditions scenario 128
+
+RuleCondition.responseHeaders is distinct from RuleAction.responseHeaders.
+Chromium supports response matching; Firefox128/158 do not support responseHeaders
+or excludedResponseHeaders as conditions. Scenario128 verifies this boundary
+without changing release permissions or worker bytes.
+
+Two generated static rules retain the unsupported fields in their source JSON.
+Matching/nonmatching server-header variants are blocked before any HTTP hit;
+per-rule disable/restore proves the keys were ignored. Four dynamic/session
+batches reject an unsupported key atomically and retain an installed valid
+sentinel. Removing only the sentinel allows the exact URL; restoring it blocks
+again. Cleanup allows all six original URLs. Expected totals:30 attempts /
+16 blocks,14 HTTP probes,12 documents. These are unsupported-feature assertions.
+
+The Chromium branch separately exercises30 response-stage cases in two source
+orders:POST arrival, late block/redirect/header modification, allowance cutoffs
+and exact-URL causal controls. It expects126 attempts /30 blocked responses,
+120 HTTP probe/landing requests and90 documents. Native Firefox results do not
+establish that branch's acceptance.
+
+Both variants retain123417/43991/60000ms,lastSample=null and old/current history.
+The owned minute alarm is paused only for manual fixture API rules and restored
+before production Basic/Daily main-frame blocks. Active elapsed-time accounting,
+cold restart, mobile, CSP and other protocols remain separate scopes.
+
 Fresh installation waits for both rule migration and the native install Options
 tab before direct fixture seeding. The migration marker alone precedes
 `onInstalled`'s credential initialization: a delayed initial read can otherwise
@@ -61,7 +87,7 @@ distinct; new Chromium native acceptance must come from its own CI.
 
 ## Independent extension precedence scenario 127
 
-The Firefox 128 compatibility group contains 24 native bodies. Its CI step has
+The Firefox 128 compatibility group contains 25 native bodies. Its CI step has
 a ten-minute aggregate budget inside the existing fifteen-minute job budget.
 This includes real scheduled waits, main-frame DNR checks and final teardown;
 the individual scenario assertions and complete pinned-result gate are retained.
@@ -97,7 +123,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **127 = 112 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **128 = 113 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
