@@ -278,7 +278,10 @@ jobs:
               env.write(f'BD_EXTENSION_PATH={target}\n')
           PY
       - name: Run native compatibility scenarios
-        timeout-minutes: 6
+        # The complete group now has 24 bodies, including real scheduled waits
+        # and main-frame DNR checks. Keep room for their aggregate and teardown;
+        # individual assertions and the complete-result gate stay unchanged.
+        timeout-minutes: 10
         working-directory: e2e
         run: xvfb-run -a npm run test:headed
       - name: Require the pinned browser and all selected scenario bodies

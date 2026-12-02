@@ -61,6 +61,11 @@ distinct; new Chromium native acceptance must come from its own CI.
 
 ## Independent extension precedence scenario 127
 
+The Firefox 128 compatibility group contains 24 native bodies. Its CI step has
+a ten-minute aggregate budget inside the existing fifteen-minute job budget.
+This includes real scheduled waits, main-frame DNR checks and final teardown;
+the individual scenario assertions and complete pinned-result gate are retained.
+
 The production runtime is used without manifest or worker changes. Two generated
 helper extensions have only DNR host access to loopback. Native install A/B,
 uninstall/reinstall A, per-helper rule readbacks and three causal ruleset-disable
