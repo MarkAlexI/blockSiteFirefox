@@ -14,7 +14,7 @@ are unchanged.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **123 = 108 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **124 = 109 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -142,8 +142,30 @@ cold-start or lifecycle test. The control document's encoded fragment/token/
 timeOrigin and123417/43991/60000ms budgets stay exact. Fixture rules are removed,
 original rulesets retained and the temporary package deleted. No feedback or
 request-observer permission, fake clock or synthetic network response is used.
-Old104/121/122 remain unchanged. Core runs123 in both engines and Firefox128
-compatibility includes it; macOS smoke remains24. Fresh own headed CI is required.
+Old104/121/122 remain unchanged. Core includes123 in both engines and Firefox128
+compatibility includes it; macOS smoke remains24. Basecaa352a has its own green CI.
+
+Scenario124 adds main-frame block/redirect arbitration:10 cases in forward and
+reverse static/dynamic/session install orders. No allow rule masks these cases.
+Every address first succeeds as XHR from an unmatched control document, then a
+native link attempts that same main-frame target. Passive BiDi fetchError is
+correlated by real context and URL. Firefox returns NS_ERROR_ABORT and retains
+the old document; that signal alone is insufficient. Every block additionally
+requires a causal control: remove only its winning manual fixture source,
+follow the same link from a fresh control document, require the remaining
+redirect, then restore exact rules. Server tokens, new timeOrigin, source and
+the encoded destination fragment prove the committed main-frame document.
+
+Firefox's session→dynamic→static equal-action/priority tie is strict; Chromium
+may select any matching source. Only the disposable static resource/descriptor
+is added; no observer permission or worker instrumentation is used. The owned
+minute reconcile alarm is paused only for manual fixtures and restored before
+ordinary Basic/exhausted Daily Limit controls. All snapshots and passive usage
+writes preserve123417/43991/60000ms. Earlier123 and its helpers are unchanged.
+Run `node runner.mjs --headed --filter=124` from e2e after native setup.
+The new body belongs to core and Firefox128 compatibility; macOS smoke stays24.
+This is warm main-frame API acceptance, not cold startup, other extensions,
+modifyHeaders, allowAllRequests, Android or suspend/resume. Its own CI is pending.
 
 ## macOS smoke CI
 
@@ -156,12 +178,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 20 selected scenarios
+The additional `compatibility` group executes 21 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-123; compatibility repeats those bodies on another browser.
+124; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror

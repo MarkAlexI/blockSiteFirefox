@@ -28,6 +28,7 @@ import { frameScenarios } from './frame-scenarios.mjs';
 import { frameRequestScenarios } from './frame-request-scenarios.mjs';
 import { navigationTraceScenarios } from './navigation-trace-scenarios.mjs';
 import { dnrPriorityScenarios } from './dnr-priority-scenarios.mjs';
+import { dnrMainFrameScenarios } from './dnr-main-frame-scenarios.mjs';
 import { coldMessageScenarios } from './cold-message-scenarios.mjs';
 import { proFeedbackScenarios } from './pro-feedback-scenarios.mjs';
 import { popupTabTargetScenarios } from './popup-tab-target-scenarios.mjs';
@@ -329,5 +330,6 @@ scenarios.push(...warmRedirectCacheScenarios);
 scenarios.push(...frameRequestScenarios);
 scenarios.push(...navigationTraceScenarios);
 scenarios.push(...dnrPriorityScenarios);
+scenarios.push(...dnrMainFrameScenarios);
 
 scenarios.push(...startupGateScenarios);
