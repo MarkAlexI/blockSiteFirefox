@@ -34,14 +34,36 @@ all usage snapshots and observed writes at 123417/43991/60000ms, lastSample=null
 and complete production daily statistics for Basic/exhausted Daily Limit blocks.
 This is warm single-extension API acceptance; active elapsed-time accounting,
 headers, other extensions, cold startup, OOPIF and mobile remain separate scopes.
-Local Firefox 158/128 headless bodies pass; Chromium native acceptance and own
-headed CI remain required. Mac smoke remains 24; existing bodies/helpers remain.
+Scenario 125 is accepted by the current headed CI in both engines, including
+Firefox 128 compatibility. Mac smoke remains 24; existing bodies/helpers remain.
+
+## HTTP header precedence scenario 126
+
+A disposable static ruleset and native dynamic/session rules exercise both
+request and response headers against an owned no-store HTTP echo server.
+Six allowance cases cover allow/allowAllRequests in each source with header
+modifiers at priorities 10, 20 and 30 against allowance priority 20. Removing
+the owner is a causal control; inherited allowance uses native reload to obtain
+a fresh document at the exact same URL. Nine collision cases rotate the highest
+set/append/remove rule through all three sources with distinct priorities.
+Request append uses lowercase accept from Chromium's supported allowlist.
+
+Each order yields 21 native fetches and 18 documents: 42 fetches and 36 documents
+in total. The oracle correlates server request echoes and original sent response
+headers with page-visible results, exact URLs/fragments, rule readbacks and
+cleanup. Historical/current statistics are prepopulated; both production blocks
+must preserve all earlier history and exact 123417/43991/60000ms budgets with
+lastSample=null. Synthetic API delivery and added release permissions are absent.
+This is a warm single-extension HTTP-header scope. Response-header conditions,
+other extensions, cache/SW, OOPIF, cold initialization and active accounting stay
+separate. Local Firefox 158/128 headless acceptance and headed hosted CI are
+distinct; new Chromium native acceptance must come from its own CI.
 
 ## Current release and upgrade matrix
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **125 = 110 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **126 = 111 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
