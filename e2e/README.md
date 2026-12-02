@@ -10,11 +10,38 @@ Persistent restarts retain the migration check and pre-UI DNR observation;
 they do not wait for an install page. Scenario actions, assertions and retries
 are unchanged.
 
+## allowAllRequests frame inheritance scenario 125
+
+The disposable runtime adds only an owned static ruleset and retains all release
+permissions and production worker bytes. Six cases cover static/dynamic/session
+owner rules on main_frame and sub_frame, in both installation orders. Different
+origins host the parent, child and grandchild; each document makes same-origin
+native fetches so intentional blocks do not generate CORS diagnostics. Every
+origin has explicit lower/equal/higher-priority block rules in another ruleset.
+
+The owner and descendants retain the lower/equal exemption, while higher
+priority requests, a sibling outside an allowed child, the parent and another
+tab remain controlled. A native hash link keeps document tokens/timeOrigin and
+encoded fragments. A plain allow document loses inherited permissions. Removing
+the owner rule (or its disposable static ruleset) and navigating back to the
+exact original URL is the causal negative control; the rule is then restored.
+HTTP tokens and zero origin
+hits distinguish an allowed response from a real pre-request block. An unblocked
+resource in every document is a positive connectivity control.
+
+The oracle checks all manual rule readbacks, original ruleset/alarm restoration,
+all usage snapshots and observed writes at 123417/43991/60000ms, lastSample=null,
+and complete production daily statistics for Basic/exhausted Daily Limit blocks.
+This is warm single-extension API acceptance; active elapsed-time accounting,
+headers, other extensions, cold startup, OOPIF and mobile remain separate scopes.
+Local Firefox 158/128 headless bodies pass; Chromium native acceptance and own
+headed CI remain required. Mac smoke remains 24; existing bodies/helpers remain.
+
 ## Current release and upgrade matrix
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **124 = 109 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **125 = 110 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
