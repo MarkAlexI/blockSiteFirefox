@@ -55,15 +55,44 @@ cleanup. Historical/current statistics are prepopulated; both production blocks
 must preserve all earlier history and exact 123417/43991/60000ms budgets with
 lastSample=null. Synthetic API delivery and added release permissions are absent.
 This is a warm single-extension HTTP-header scope. Response-header conditions,
-other extensions, cache/SW, OOPIF, cold initialization and active accounting stay
-separate. Local Firefox 158/128 headless acceptance and headed hosted CI are
+cache/SW, OOPIF, cold initialization and active accounting stay separate;
+scenario 127 covers a separate warm multi-extension scope. Local Firefox 158/128 headless acceptance and headed hosted CI are
 distinct; new Chromium native acceptance must come from its own CI.
+
+## Independent extension precedence scenario 127
+
+The production runtime is used without manifest or worker changes. Two generated
+helper extensions have only DNR host access to loopback. Native install A/B,
+uninstall/reinstall A, per-helper rule readbacks and three causal ruleset-disable
+controls establish independent extension ownership. Reused numeric rule IDs
+belong to different extensions; priorities 1 versus 100000 cannot override
+cross-extension action precedence. Peer allow/allowAllRequests never cancels
+another peer's block, and redirect/header conflict ownership is observed in both
+sequential installation orders. Cleanup removes both helpers and all 15 URLs are
+then fetched without peer interference before Basic/Daily production blocks.
+
+Each run observes 30 case runs, 51 fetch attempts (12 blocked / 39 HTTP hits),
+45 HTTP control documents and 3 native helper registrations. Exact budgets,
+passive usage writes, original production rules and old/current statistics are
+checked throughout. Owned-name/path/ID guards prevent the helper controller from
+uninstalling the production extension. Temporary XPI installation is used in
+Firefox. Chromium uses the pipe-backed persistent context and its required
+--enable-unsafe-extension-debugging flag only for 127; no port fallback is used.
+This warm invariant test does not assert native tab visibility or elapsed time.
+
+Keep browser expectations separate: Chrome permits another extension's later
+append after append. Pinned Firefox 128/158 ModifyHeadersBase requires identical
+ruleManager for every later append; its native traces therefore retain only the
+first modifying peer's append. Pinned sources also retain bug 1786059: extension
+order is last RuleManager creation, not a proven restart-safe installation order.
+Sequential install/reinstall is accepted here; cold/multi-extension restart and
+Firefox DNR startup-cache issue 2006233 need separate tests.
 
 ## Current release and upgrade matrix
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **126 = 111 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **127 = 112 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
