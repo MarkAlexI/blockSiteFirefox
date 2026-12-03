@@ -1,4 +1,5 @@
 import { startupGateScenarios } from './startup-gate-scenarios.mjs';
+import { dnrEmptyPeerScenarios } from './dnr-empty-peer-scenarios.mjs';
 import { navigationChainScenarios } from './navigation-chain-scenarios.mjs';
 import { navigationPendingScenarios } from './navigation-pending-scenarios.mjs';
 import { navigationBoundaryScenarios, warmRedirectScenarios } from './navigation-boundary-scenarios.mjs';
@@ -340,3 +341,4 @@ scenarios.push(...dnrPeerScenarios);
 scenarios.push(...dnrResponseScenarios);
 
 scenarios.push(...startupGateScenarios);
+scenarios.push(...dnrEmptyPeerScenarios);

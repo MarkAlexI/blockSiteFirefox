@@ -1,5 +1,22 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.7**
 
+## Persistent empty DNR peer scenario 129
+
+Scenario 129 installs a fixture-owned extension with the DNR permission and no
+rules before the unchanged production package. Both installations remain
+persistent across a real process restart with the same extension UUIDs and a
+warm startup cache. The first controlled main-frame request runs before the
+fresh extension probe. Native API reads, rule editing, an allowed positive
+control and exact inactive usage budgets are checked independently.
+
+It runs in core and retains version 5.7.7 because only tests change. Run it with
+`node runner.mjs --filter=129` and a Developer Edition/Nightly or compatible ESR
+binary that permits persistent unsigned QA add-ons, including the helper.
+Firefox 145 Developer Edition reproduces
+Mozilla bug 2006233 and is expected to fail the normal enforcement assertions;
+148+ supplies a browser-fix control. Desktop evidence does not establish the
+cause of an Android telemetry event. No production workaround is included.
+
 ## Response header conditions scenario 128
 
 RuleCondition.responseHeaders is distinct from RuleAction.responseHeaders.

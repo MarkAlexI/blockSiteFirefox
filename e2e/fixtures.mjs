@@ -310,7 +310,9 @@ export class ExtensionHarness {
     options.set('unhandledPromptBehavior', 'accept');
     options.setAcceptInsecureCerts(false);
     options.setPreference('intl.accept_languages', 'en-US,en');
-    options.setPreference('extensions.webextensions.uuids', JSON.stringify({ [this.id]: this.uuid }));
+    options.setPreference('extensions.webextensions.uuids', JSON.stringify({
+      ...this.config.extraExtensionUuids, [this.id]: this.uuid
+    }));
     const port = this.proxy.port;
     options.setPreference('network.proxy.type', 1);
     options.setPreference('network.proxy.http', '127.0.0.1').setPreference('network.proxy.http_port', port);
@@ -392,6 +394,7 @@ export class ExtensionHarness {
     await this.command('session.subscribe', { events: observedEvents });
     this.phase = 'addon-install';
     if (!restarted || this.config.installation === 'temporary') {
+      await this.config.beforeAddonInstall?.(this);
       const id = await this.driver.installAddon(this.xpi, this.config.installation === 'temporary');
       assert.equal(id, this.id);
     }
@@ -657,12 +660,13 @@ export class ExtensionHarness {
     return this.interruptionEvidence;
   }
 
-  async restart({ timezone = this.timezone, beforeExtensionProbe = null } = {}) {
+  async restart({ timezone = this.timezone, beforeExtensionProbe = null, afterBrowserQuit = null } = {}) {
     if (this.config.installation !== 'persistent') throw new EnvironmentError('Restart requires a persistent add-on installation. Use Developer Edition/Nightly or BD_SIGNED_XPI.');
     await this.capture('before-restart');
     await this.driver.quit();
     this.driver = null;
     this.options = [];
+    await afterBrowserQuit?.();
     await this.launch({ restarted: true, timezone, beforeExtensionProbe });
   }
   async capture(label) {
