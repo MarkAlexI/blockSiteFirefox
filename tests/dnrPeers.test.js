@@ -22,7 +22,7 @@ test('independent peer rules deliberately reuse IDs, separate installation owner
 });
 for(const engine of ['chromium','firefox'])test(`owned ${engine} helper packages retain the original main manifest and need only loopback DNR access`,async()=>{
   const source=await mkdtemp(path.join(tmpdir(),'bd-peer-main-'));let resources;
-  const manifest={manifest_version:3,version:'5.7.6',permissions:['storage'],background:engine==='chromium'?{service_worker:'worker.js'}:{scripts:['worker.js'],persistent:false,type:'module'}};
+  const manifest={manifest_version:3,version:'5.7.7',permissions:['storage'],background:engine==='chromium'?{service_worker:'worker.js'}:{scripts:['worker.js'],persistent:false,type:'module'}};
   const bytes=JSON.stringify(manifest);await writeFile(path.join(source,'manifest.json'),bytes);
   try {
     resources=await createPeerResources(source);assert.equal(resources.engine,engine);

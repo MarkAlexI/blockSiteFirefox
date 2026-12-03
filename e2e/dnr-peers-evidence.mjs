@@ -53,7 +53,7 @@ export function requirePeerEvidence(e) {
   assert.deepEqual(e.browserSemantics,{engine,
     extensionOrder:engine==='firefox'?'last-rule-manager-created':'most-recently-installed',
     crossExtensionAppend:engine==='firefox'?'first-extension-only':'append-across-extensions'});
-  assert.equal(e.mainManifest.version,'5.7.6');assert.equal(e.mainManifest.permissions.includes('management'),false);
+  assert.equal(e.mainManifest.version,'5.7.7');assert.equal(e.mainManifest.permissions.includes('management'),false);
   assert.equal(e.mainManifest.permissions.includes('webRequest'),false);
   for(const name of peerNames) {
     const p=e.provenance.peers[name];assert.deepEqual(p.permissions,['declarativeNetRequestWithHostAccess']);

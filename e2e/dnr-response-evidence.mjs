@@ -48,7 +48,7 @@ export function requireResponseOutcome(entry,step,hits,engine) {
 
 export function requireResponseEvidence(e) {
   const definitions=responseCases(e.origin,e.engine),base=e.baseline,stats=base.statistics;
-  assert.deepEqual(e.definitions,definitions);assert.equal(e.provenance.version,'5.7.6');
+  assert.deepEqual(e.definitions,definitions);assert.equal(e.provenance.version,'5.7.7');
   for(const key of ['permissionsUnchanged','manifestOnlyAddsStaticRuleset','allOtherSourceBytesUnchanged'])assert.equal(e.provenance[key],true);
   assert.equal(e.provenance.sourceWorkerSha256,e.provenance.testWorkerSha256);
   assert.deepEqual(e.provenance.addedFiles,[priorityRulesPath]);

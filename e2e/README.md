@@ -1,4 +1,4 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.6**
+# Firefox Desktop E2E - BlockDistraction **5.7.7**
 
 ## Response header conditions scenario 128
 
@@ -134,7 +134,7 @@ This lets the final real foreground sample finish before exhausted iframe and
 main-frame controls begin. Production accounting and permissions are unchanged;
 macOS arm64 must verify the candidate in its own CI.
 
-The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.6.
+The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.7.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
 session deadline and their Stop/completion-sound controls. Existing saved
