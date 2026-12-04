@@ -14,7 +14,12 @@ export async function installFrameRequestObserver(urls) {
       'timeStamp', 'documentId', 'parentDocumentId']) if (Object.hasOwn(details, key)) raw[key] = details[key];
     state.events.push({ observedAt: Date.now(), ...raw });
   };
-  api.webRequest.onBeforeRequest.addListener(state.listener, { urls: ['http://127.0.0.1/*'] });
+  const patterns = [...new Set(urls.map(value => {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' || !/^127\.0\.0\.[123]$/.test(url.hostname)) throw new Error('Owned HTTP frame URLs required');
+    return `http://${url.hostname}/*`;
+  }))];
+  api.webRequest.onBeforeRequest.addListener(state.listener, { urls: patterns });
   // Roundtrip from this same context before the first navigation, so browser
   // process listener registration cannot trail the initial document request.
   await api.runtime.getPlatformInfo();

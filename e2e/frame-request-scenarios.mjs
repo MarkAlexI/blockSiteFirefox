@@ -15,10 +15,10 @@ async function until(read, check, label) {
   while (Date.now() < deadline);
   assert.fail(`${label}: ${JSON.stringify(value)}`);
 }
-export async function createFrameRequestResources(source) {
+export async function createFrameRequestResources(source, fixtureOptions) {
   const runtime = await createFrameRequestRuntime(source);
   let server;
-  try { server = await startFrameRequestFixture(); }
+  try { server = await startFrameRequestFixture(fixtureOptions); }
   catch (error) { await runtime.close(); throw error; }
   return { runtime, server, async close() {
     const result = await Promise.allSettled([server.close(), runtime.close()]);
@@ -27,7 +27,7 @@ export async function createFrameRequestResources(source) {
   } };
 }
 
-async function run(e) {
+export async function runFrameRequestScenario(e, { readProcessTree, requireEvidence = requireFrameRequestEvidence } = {}) {
   const server = e.frameRequestFixture, provenance = e.frameRequestRuntime?.provenance;
   assert.ok(server && provenance, 'owned request-observer runtime and HTTP fixture required');
   const entries = [['embedded-before', 'main', false], ['top-middle-control', 'middle', false],
@@ -94,6 +94,7 @@ async function run(e) {
         item.snapshot = await until(() => observer.evaluate(frameSnapshot, id), snapshot =>
           snapshot.frames.length === ['main', 'middle', 'leaf'].slice(['main', 'middle', 'leaf'].indexOf(entry.topRole)).length &&
           snapshot.frames.every(frame => frame.role && frame.url === entry.urls[frame.role]), 'real frame documents complete');
+        if (readProcessTree) item.processTree = await readProcessTree(entry.urls[entry.topRole]);
         await until(() => observer.evaluate(readFrameRequestObserver), journal =>
           item.snapshot.frames.every(frame => journal.events.some(event => event.tabId === id && event.frameId === frame.frameId)),
         'native webRequest journal reached every loaded frame');
@@ -105,9 +106,10 @@ async function run(e) {
       }
     }
     evidence.protectedParentAfter = await observer.evaluate(frameSnapshot, protectedTabId);
+    if (readProcessTree) evidence.protectedParentProcessAfter = await readProcessTree(entries[3].urls.main);
     evidence.journal = await observer.evaluate(readFrameRequestObserver);
     evidence.storageEvents = (await observer.evaluate(readNavigationRestartObserver)).events;
-    requireFrameRequestEvidence(evidence);
+    requireEvidence(evidence);
   } catch (error) { primary = error; }
   finally {
     if (observer) {
@@ -127,18 +129,20 @@ async function run(e) {
   if (primary) throw primary;
 }
 
+export async function prepareFrameRequestScenario(e, fixtureOptions) {
+  const source = path.resolve(process.env.BD_EXTENSION_PATH || fileURLToPath(new URL('..', import.meta.url)));
+  const resources = await createFrameRequestResources(source, fixtureOptions);
+  e.frameRequestFixture = resources.server; e.frameRequestRuntime = resources.runtime;
+  e.config.extensionSource = resources.runtime.directory;
+  const close = e.close.bind(e);
+  e.close = async () => {
+    let primary;
+    try { await close(); } catch (error) { primary = error; }
+    try { await resources.close(); } catch (error) { e.result.frameResourceCleanupError = String(error); primary ||= error; }
+    if (primary) throw primary;
+  };
+}
+
 export const frameRequestScenarios = [{ id: '121',
   title: 'Frame requests: native main and nested frame types preserve top-level blocking and exact budgets',
-  async prepare(e) {
-    const source = path.resolve(process.env.BD_EXTENSION_PATH || fileURLToPath(new URL('..', import.meta.url)));
-    const resources = await createFrameRequestResources(source);
-    e.frameRequestFixture = resources.server; e.frameRequestRuntime = resources.runtime;
-    e.config.extensionSource = resources.runtime.directory;
-    const close = e.close.bind(e);
-    e.close = async () => {
-      let primary;
-      try { await close(); } catch (error) { primary = error; }
-      try { await resources.close(); } catch (error) { e.result.frameResourceCleanupError = String(error); primary ||= error; }
-      if (primary) throw primary;
-    };
-  }, run }];
+  prepare: prepareFrameRequestScenario, run: runFrameRequestScenario }];

@@ -1,5 +1,27 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.7**
 
+## Cross-process frame request scenario 130
+
+Scenario 130 reuses the six document/control cases and exact-budget oracle from
+121 with three different loopback sites: 127.0.0.1, 127.0.0.2 and 127.0.0.3.
+Firefox browser chrome independently reads each actual BrowsingContext and
+WindowGlobalParent. Passing requires Fission running, different real content
+process IDs, webIsolated remote types, exact document URLs/fragments and the
+native parent tree matching the separately observed DOM nesting. Different
+ports or preferences alone do not count as process isolation.
+
+The passive webRequest journal must agree with scripting frame IDs, types and
+parents. Embedded Basic and exhausted Daily Limit pages remain loaded; their
+top-level controls are blocked before any origin hit. Existing parent documents,
+native processes, statistics and 123417/43991/60000ms budgets remain intact.
+Only a disposable runtime gains read-only webRequest permission, as in 121;
+production files, manifest, version 5.7.7 and release permissions stay unchanged.
+
+Run `node runner.mjs --filter=130`. The body belongs to core and the pinned
+Firefox 128 compatibility group. The previous 121 fixture still uses one IP and
+different ports. This Firefox desktop test does not establish Chromium OOPIF,
+worker attribution, Android or frame process-swap behavior.
+
 ## Persistent empty DNR peer scenario 129
 
 Scenario 129 installs a fixture-owned extension with the DNR permission and no
@@ -104,7 +126,7 @@ distinct; new Chromium native acceptance must come from its own CI.
 
 ## Independent extension precedence scenario 127
 
-The Firefox 128 compatibility group contains 25 native bodies. Its CI step has
+The Firefox 128 compatibility group contains 26 native bodies. Its CI step has
 a ten-minute aggregate budget inside the existing fifteen-minute job budget.
 This includes real scheduled waits, main-frame DNR checks and final teardown;
 the individual scenario assertions and complete pinned-result gate are retained.
@@ -140,7 +162,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **128 = 113 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **130 = 115 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -304,12 +326,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 21 selected scenarios
+The additional `compatibility` group executes 26 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-124; compatibility repeats those bodies on another browser.
+130; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror

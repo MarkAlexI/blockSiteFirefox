@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 
 const roles = ['main', 'middle', 'leaf'];
 
-export async function startFrameRequestFixture() {
+export async function startFrameRequestFixture({ hosts = {} } = {}) {
+  const addresses = Object.fromEntries(roles.map(role => [role, hosts[role] || '127.0.0.1']));
+  for (const host of Object.values(addresses)) assert.match(host, /^127\.0\.0\.[123]$/, 'owned loopback hosts only');
   const cases = new Map(), requests = [], origins = {}, servers = [];
   let closing;
   const close = () => closing ||= (async () => {
@@ -32,8 +34,8 @@ export async function startFrameRequestFixture() {
           (child ? `<iframe id="child" src="${child.replaceAll('&', '&amp;')}"></iframe>` : '') + '</body>');
       });
       servers.push(server);
-      await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-      origins[role] = `http://127.0.0.1:${server.address().port}`;
+      await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, addresses[role], resolve); });
+      origins[role] = `http://${addresses[role]}:${server.address().port}`;
     }
     return { origins, requests,
       owns: url => Object.values(origins).includes(url.origin),

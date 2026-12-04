@@ -27,6 +27,7 @@ import { multiWindowScenarios } from './multi-window-scenarios.mjs';
 import { sessionRestoreScenarios } from './session-restore-scenarios.mjs';
 import { frameScenarios } from './frame-scenarios.mjs';
 import { frameRequestScenarios } from './frame-request-scenarios.mjs';
+import { frameProcessScenarios } from './frame-process-scenarios.mjs';
 import { navigationTraceScenarios } from './navigation-trace-scenarios.mjs';
 import { dnrPriorityScenarios } from './dnr-priority-scenarios.mjs';
 import { dnrMainFrameScenarios } from './dnr-main-frame-scenarios.mjs';
@@ -342,3 +343,4 @@ scenarios.push(...dnrResponseScenarios);
 
 scenarios.push(...startupGateScenarios);
 scenarios.push(...dnrEmptyPeerScenarios);
+scenarios.push(...frameProcessScenarios);
