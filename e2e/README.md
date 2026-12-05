@@ -1596,3 +1596,10 @@ Focused native runs passed on Linux headless Firefox 161.0.1 and 162.0b5. These
 results do not establish manual-Unload behaviour, Android support, macOS window
 focus or Nova popup-panel corner geometry. Native panel geometry still requires
 a working graphical session and normal/compact density checks.
+
+Case 131 uses one existing 15-second observation deadline for native tab state,
+the published BiDi context URL and the restored document. In pinned Firefox
+158.0b2, `tabs.status === 'complete'` can precede the restored context URL; it is
+not a document-readiness barrier. Pending observations are retained alongside
+the final tab/context/document evidence. The wait performs reads only, has no
+scenario restart or fallback activation, and propagates protocol errors.

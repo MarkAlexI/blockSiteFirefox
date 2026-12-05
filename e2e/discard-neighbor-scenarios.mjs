@@ -37,6 +37,12 @@ export function requireDiscardNeighborEvidence(evidence) {
     assert.equal(c.status, 'complete');
     assert.equal(c.url, before.c.url);
     assert.equal(c.windowId, before.c.windowId);
+    assert.equal(after.ready, true, 'native tab and restored document are ready together');
+    assert.ok(typeof after.context === 'string' && after.context.length > 0);
+    assert.ok(after.contexts.some(context => context.context === after.context && context.url === c.url),
+      'the evaluated native context belongs to restored C');
+    assert.equal(after.document.href, c.url);
+    assert.equal(after.document.readyState, 'complete');
     assert.equal(after.document.heading, 'BD E2E fixture');
     if (item.discard) {
       assert.ok(after.document.timeOrigin > item.initialDocument.timeOrigin, 'discarded C restored a new document');
@@ -72,6 +78,30 @@ async function createDiscardPeer() {
 const always = { listId: 'general', disabledByUser: false, blockingMode: 'always', schedule: null, dailyLimit: null };
 const command = (e, message) => e.probe.evaluate(message => browser.runtime.sendMessage(message), message);
 const nativeTabs = e => e.probe.evaluate(() => browser.tabs.query({ currentWindow: true }));
+
+export async function readDiscardRestoration(e, ids, expectedUrl) {
+  const tabs = await nativeTabs(e);
+  const state = { tabs, contexts: [], context: null, document: null, ready: false };
+  const c = tabs.find(tab => tab.id === ids.C);
+  if (tabs.some(tab => tab.id === ids.B) || tabs.filter(tab => tab.active).length !== 1 ||
+      !c?.active || c.discarded || c.status !== 'complete' || c.url !== expectedUrl) return state;
+  // tabs.status can still be cached as complete while the restored context is
+  // publishing its URL. Observe that separate native boundary in the same wait;
+  // never activate, navigate or reload a tab to make the expected result appear.
+  const { contexts } = await e.command('browsingContext.getTree', { maxDepth: 0 });
+  state.contexts = contexts.map(({ context, url }) => ({ context, url }));
+  const matching = contexts.filter(context => context.url === expectedUrl);
+  assert.ok(matching.length <= 1, 'only one restored C native context may match');
+  if (!matching.length) return state;
+  state.context = matching[0].context;
+  state.document = await e.pageForContext(state.context).evaluate(() => ({
+    heading: document.querySelector('h1')?.textContent, marker: window.__bdDiscardMarker ?? null,
+    timeOrigin: performance.timeOrigin, href: location.href, readyState: document.readyState
+  }));
+  state.ready = state.document?.href === expectedUrl && state.document.readyState === 'complete' &&
+    state.document.heading === 'BD E2E fixture';
+  return state;
+}
 
 // This is serialized into an ordinary HTTP fixture. Generate the token in
 // Node: crypto.randomUUID is not exposed in an insecure page context.
@@ -139,14 +169,17 @@ export const discardNeighborScenarios = [{
           item.focusReply = await command(e, { type: 'start_focus_session', duration: 5, focusMode: 'whitelist' });
           assert.equal(item.focusReply.success, true, JSON.stringify(item.focusReply));
         }
-        const afterTabs = await until(() => nativeTabs(e), tabs => !tabs.some(tab => tab.id === ids.B) &&
-          tabs.some(tab => tab.id === ids.C && tab.active && !tab.discarded && tab.status === 'complete'), 'native B removal and C successor restoration');
-        const tree = await e.command('browsingContext.getTree', { maxDepth: 0 });
-        const restored = tree.contexts.find(context => context.url === urls.C);
-        assert.ok(restored, 'restored C has a real live browsing context');
-        item.after = { tabs: afterTabs, document: await e.pageForContext(restored.context).evaluate(() => ({
-          heading: document.querySelector('h1')?.textContent, marker: window.__bdDiscardMarker ?? null, timeOrigin: performance.timeOrigin
-        })) };
+        const readiness = item.restorationReadiness = { reads: 0, pending: 0, firstPending: null, lastPending: null };
+        await until(async () => {
+          item.after = await readDiscardRestoration(e, ids, urls.C);
+          readiness.reads++;
+          if (!item.after.ready) {
+            readiness.pending++;
+            readiness.firstPending ??= item.after;
+            readiness.lastPending = item.after;
+          }
+          return item.after;
+        }, state => state.ready, 'native B removal, C selection and restored document');
         if (closePath === 'whitelist-focus') assert.equal((await command(e, { type: 'stop_focus_session' })).success, true);
         await e.probe.evaluate(ids => browser.tabs.remove(ids), [ids.A, ids.C, ids.D]);
       }

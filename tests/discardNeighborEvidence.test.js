@@ -18,9 +18,11 @@ function fixture() {
     cases: ['blocked-button', 'whitelist-focus'].flatMap(path => [false, true].map(discard => ({
       path, discard, ids: { A: 1, B: 2, C: 3, D: 4 }, initialDocument: { marker: 'original', timeOrigin: 100 },
       before: { activeId: 2, c: { id: 3, active: false, discarded: discard, url: 'http://fixture.test/C', windowId: 9 } },
-      after: { tabs: [1, 3, 4].map(id => ({ id, active: id === 3, discarded: false, status: 'complete',
+      after: { ready: true, context: 'restored-C', contexts: [{ context: 'restored-C', url: 'http://fixture.test/C' }],
+        tabs: [1, 3, 4].map(id => ({ id, active: id === 3, discarded: false, status: 'complete',
         url: id === 3 ? 'http://fixture.test/C' : 'http://fixture.test/other', windowId: 9 })),
-        document: { heading: 'BD E2E fixture', marker: discard ? null : 'original', timeOrigin: discard ? 200 : 100 } }
+        document: { heading: 'BD E2E fixture', href: 'http://fixture.test/C', readyState: 'complete',
+          marker: discard ? null : 'original', timeOrigin: discard ? 200 : 100 } }
     }))) };
 }
 
@@ -38,6 +40,9 @@ for (const [name, mutate] of [
   ['B still exists', e => { e.cases[0].after.tabs.push({ id: 2 }); }],
   ['allowed A was removed', e => { e.cases[1].after.tabs.shift(); }],
   ['restored C URL changed', e => { e.cases[1].after.tabs[1].url = 'about:blank'; }],
+  ['native observation still pending', e => { e.cases[1].after.ready = false; }],
+  ['document from another URL', e => { e.cases[1].after.document.href = 'about:blank'; }],
+  ['context from another URL', e => { e.cases[1].after.contexts[0].url = 'about:blank'; }],
   ['discard only hid the same document', e => { e.cases[1].after.document = { heading: 'BD E2E fixture', marker: 'original', timeOrigin: 100 }; }],
   ['non-discarded control was reloaded', e => { e.cases[0].after.document.timeOrigin = 200; }],
   ['wrong selection preference', e => { e.selectionPreferences.tested['browser.tabs.selectOwnerOnClose'] = true; }]
