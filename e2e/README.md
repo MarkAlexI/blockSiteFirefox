@@ -1575,3 +1575,24 @@ production alarms and clock APIs remain native.
 Firefox case 95 requires persistent installation. A temporary unsigned add-on
 cannot establish preservation across a full browser restart. Keep that result
 separate from popup reopening, native alarm recovery and API-model startup tests.
+
+### Firefox discarded neighbour: native close selection (131)
+
+Case 131 installs a temporary peer extension with only `tabs` permission and
+uses its real `browser.tabs.discard()` call. It exercises the production blocked
+page Close button and Whitelist Focus automatic closing, each with a discarded
+allowed right neighbour and a non-discarded control. Native tab IDs, selection,
+discard state, URL and document identity must agree; the test never activates or
+reloads the expected successor to repair the result. Owner/MRU-on-close selection
+preferences are disabled explicitly in the disposable profile.
+
+Run `node e2e/runner.mjs --filter=131 --max-failures=1` with the usual
+`BD_FIREFOX_BINARY`, `BD_GECKODRIVER`, `BD_INSTALLATION=temporary` and result
+paths. `discard-neighbour.json` records all four cases. The helper XPI is created
+under the system temporary directory and removed with the harness; it is not a
+runtime extension asset.
+
+Focused native runs passed on Linux headless Firefox 161.0.1 and 162.0b5. These
+results do not establish manual-Unload behaviour, Android support, macOS window
+focus or Nova popup-panel corner geometry. Native panel geometry still requires
+a working graphical session and normal/compact density checks.
