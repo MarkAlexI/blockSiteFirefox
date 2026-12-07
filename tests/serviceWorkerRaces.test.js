@@ -9303,10 +9303,13 @@ test('promise boundary: a rejected retry alarm handler is classified and leaves 
 });
 
 for (const [event, operation] of [['onAdded','permission_added'],['onRemoved','permission_removed']]) {
-  test(`promise boundary: ${event} contains a failed diagnostic write with its fixed operation`, async () => {
+  test(`promise boundary: ${event} contains telemetry persistence failure without replacing actual host access`, async () => {
     await withMutedErrors(() => withWorker(async ({ api }) => {
       await settlePromiseBoundary();
       const get = api.storage.local.get.bind(api.storage.local);
+      const previousErrors = workerBoundaryErrors(api).length;
+      const recorded = [], originalError = console.error;
+      console.error = (...args) => recorded.push(args);
       let fail = true;
       api.permissions.contains = async () => { throw new Error('host permission API unavailable'); };
       api.storage.local.get = (keys, ...args) => {
@@ -9316,9 +9319,12 @@ for (const [event, operation] of [['onAdded','permission_added'],['onRemoved','p
         return get(keys, ...args);
       };
       try { await assert.doesNotReject(() => api.permissions[event].listeners[0]({ origins: ['*://*/*'] })); }
-      finally { api.storage.local.get = get; }
+      finally { api.storage.local.get = get; console.error = originalError; }
       assert.equal(fail, false, 'the injected storage refusal must be exercised');
-      assert.equal(workerBoundaryErrors(api).at(-1)?.operation, operation);
+      const code = event === 'onAdded' ? 'check_failed' : 'host_access_missing';
+      assert.equal(workerBoundaryErrors(api).length, previousErrors, 'reporting cannot become a generic worker failure');
+      assert.equal(recorded.some(args => args.some(value => String(value).includes(`Permission check telemetry could not be persisted (${operation}/${code})`))), true);
+      assert.equal(api.storage.local.data.diagnosticState.lastPermissionCheck.hostAccess, event === 'onAdded' ? null : false);
     }, { local: createPendingTelemetry() }));
   });
 }

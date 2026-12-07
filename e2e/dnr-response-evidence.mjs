@@ -1,3 +1,4 @@
+import { defaultExpectedVersion } from './target-version.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {responseCases,responseRules,responseControls,responseUrl,responseBody,sentResponseHeaders} from './dnr-response-fixture.mjs';
@@ -48,7 +49,7 @@ export function requireResponseOutcome(entry,step,hits,engine) {
 
 export function requireResponseEvidence(e) {
   const definitions=responseCases(e.origin,e.engine),base=e.baseline,stats=base.statistics;
-  assert.deepEqual(e.definitions,definitions);assert.equal(e.provenance.version,'5.7.7');
+  assert.deepEqual(e.definitions,definitions);assert.equal(e.provenance.version,defaultExpectedVersion);
   for(const key of ['permissionsUnchanged','manifestOnlyAddsStaticRuleset','allOtherSourceBytesUnchanged'])assert.equal(e.provenance[key],true);
   assert.equal(e.provenance.sourceWorkerSha256,e.provenance.testWorkerSha256);
   assert.deepEqual(e.provenance.addedFiles,[priorityRulesPath]);

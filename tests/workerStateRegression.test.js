@@ -2259,3 +2259,117 @@ test('navigation accounting keeps captured boundaries while an older SPA decisio
     ] }, scripting: { executeScript: async () => [{ result: { visibilityState: 'visible', hidden: false, hasFocus: true } }] } });
   });
 });
+
+function permissionDiagnosticsErrors(api) {
+  return Object.values(api.storage.local.data.telemetryBuckets || {})
+    .flatMap(bucket => bucket.errors || []).map(error => error.fingerprint).sort();
+}
+
+test('permission diagnostics: manual reports preserve granted, missing and unknown native access', async () => {
+  await withWorker(async ({ api, send, startup }) => {
+    await startup();
+    const lastCheck = structuredClone(api.storage.local.data.diagnosticState.lastPermissionCheck);
+    let queries = 0;
+    for (const native of [true, false, null]) {
+      api.permissions.contains = async () => {
+        queries++;
+        if (native === null) throw new TypeError('fixture native report query unavailable');
+        return native;
+      };
+      const reply = await send({ type: 'diagnostics:getReport' });
+      assert.equal(reply.success, true);
+      assert.equal(reply.report.permissions.hostAccess, native);
+      assert.deepEqual(reply.report.permissions.lastCheck, lastCheck, 'report leaves historical check intact');
+    }
+    assert.equal(queries, 3, 'each report performs a fresh native query');
+    assert.deepEqual(api.storage.local.data.diagnosticState.lastPermissionCheck, lastCheck);
+  }, { supportsWindows: true, local: { is_migrated_to_local: true } });
+});
+
+test('permission diagnostics: an unavailable diagnostic store cannot suppress the native query or its own telemetry', async () => {
+  await withWorker(async ({ api, alarm, startup }) => {
+    await startup();
+    const rules = structuredClone(api.storage.local.data.rules);
+    const credentials = structuredClone(api.storage.sync.data.credentials);
+    const get = api.storage.local.get.bind(api.storage.local);
+    let queries = 0;
+    api.permissions.contains = async () => { queries++; return true; };
+    api.storage.local.get = (keys, callback) => {
+      if ((Array.isArray(keys) ? keys : [keys]).includes('diagnosticState')) throw new Error('fixture diagnostics unavailable');
+      return get(keys, callback);
+    };
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.equal(queries, 1);
+    assert.deepEqual(permissionDiagnosticsErrors(api), [
+      'permissions:diagnostic_state_read_failed:scheduled_alarm:error',
+      'permissions:diagnostic_state_write_failed:scheduled_alarm:error'
+    ]);
+    assert.deepEqual(api.storage.local.data.rules, rules);
+    assert.deepEqual(api.storage.sync.data.credentials, credentials);
+  }, { supportsWindows: true, local: { is_migrated_to_local: true, telemetryConsent: focusStopConsent } });
+});
+
+test('permission diagnostics: real denial still opens onboarding once during a diagnostic outage', async () => {
+  await withWorker(async ({ api, alarm, startup }) => {
+    await startup();
+    const get = api.storage.local.get.bind(api.storage.local);
+    let queries = 0, opened = 0;
+    api.permissions.contains = async () => { queries++; return false; };
+    api.tabs.query = async () => [];
+    api.tabs.create = async details => { opened++; assert.match(details.url, /onboarding\/onboarding.html$/); return { id: 51, ...details }; };
+    api.storage.local.get = (keys, callback) => {
+      if ((Array.isArray(keys) ? keys : [keys]).some(key => key === 'diagnosticState' || key === 'diagnosticEvents')) throw new Error('fixture diagnostics unavailable');
+      return get(keys, callback);
+    };
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.equal(queries, 1); assert.equal(opened, 1);
+    assert.deepEqual(permissionDiagnosticsErrors(api), [
+      'permissions:diagnostic_event_write_failed:scheduled_alarm:error',
+      'permissions:diagnostic_state_read_failed:scheduled_alarm:error',
+      'permissions:diagnostic_state_write_failed:scheduled_alarm:error',
+      'permissions:host_access_missing:scheduled_alarm:permissionerror'
+    ]);
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.equal(queries, 2); assert.equal(opened, 1, 'closed onboarding is not replayed on every minute alarm');
+  }, { supportsWindows: true, settings: { debugMode: true }, local: { is_migrated_to_local: true, telemetryConsent: focusStopConsent } });
+});
+
+test('permission diagnostics: a native API rejection retains its identity through diagnostic failures', async () => {
+  await withWorker(async ({ api, alarm, startup }) => {
+    await startup();
+    const get = api.storage.local.get.bind(api.storage.local);
+    api.permissions.contains = async () => { throw new TypeError('fixture primary API failure'); };
+    api.storage.local.get = (keys, callback) => {
+      if ((Array.isArray(keys) ? keys : [keys]).some(key => key === 'diagnosticState' || key === 'diagnosticEvents')) throw new Error('fixture secondary diagnostic failure');
+      return get(keys, callback);
+    };
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.deepEqual(permissionDiagnosticsErrors(api), [
+      'permissions:check_failed:scheduled_alarm:typeerror',
+      'permissions:diagnostic_event_write_failed:scheduled_alarm:error',
+      'permissions:diagnostic_state_read_failed:scheduled_alarm:error',
+      'permissions:diagnostic_state_write_failed:scheduled_alarm:error'
+    ]);
+  }, { supportsWindows: true, settings: { debugMode: true }, local: { is_migrated_to_local: true, telemetryConsent: focusStopConsent } });
+});
+
+test('permission diagnostics: telemetry storage failure does not become a rejected alarm handler', async () => {
+  await withWorker(async ({ api, alarm, startup }) => {
+    await startup();
+    const get = api.storage.local.get.bind(api.storage.local), log = console.error;
+    const errors = []; let telemetryFailures = 0, queries = 0;
+    api.permissions.contains = async () => { queries++; return true; };
+    api.storage.local.get = (keys, callback) => {
+      const names = Array.isArray(keys) ? keys : [keys];
+      if (names.includes('diagnosticState')) throw new Error('fixture diagnostic failure');
+      if (names.includes('telemetryBuckets')) { telemetryFailures++; throw new Error('fixture telemetry failure'); }
+      return get(keys, callback);
+    };
+    console.error = (...args) => errors.push(args);
+    try { await alarm({ name: 'update_scheduled_rules' }); }
+    finally { console.error = log; }
+    assert.equal(queries, 1); assert.ok(telemetryFailures > 0);
+    assert.equal(errors.some(args => args.some(value => String(value).includes('Async handler failed'))), false);
+    assert.equal(errors.some(args => args.some(value => String(value).includes('Permission check telemetry could not be persisted'))), true);
+  }, { supportsWindows: true, local: { is_migrated_to_local: true, telemetryConsent: focusStopConsent } });
+});

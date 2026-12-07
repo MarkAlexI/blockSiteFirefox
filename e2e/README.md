@@ -1,4 +1,4 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.7**
+# Firefox Desktop E2E - BlockDistraction **5.7.8**
 
 ## Cross-process frame request scenario 130
 
@@ -15,7 +15,7 @@ parents. Embedded Basic and exhausted Daily Limit pages remain loaded; their
 top-level controls are blocked before any origin hit. Existing parent documents,
 native processes, statistics and 123417/43991/60000ms budgets remain intact.
 Only a disposable runtime gains read-only webRequest permission, as in 121;
-production files, manifest, version 5.7.7 and release permissions stay unchanged.
+the fixture leaves production background code and release permissions untouched.
 
 Run `node runner.mjs --filter=130`. The body belongs to core and the pinned
 Firefox 128 compatibility group. The previous 121 fixture still uses one IP and
@@ -31,7 +31,7 @@ warm startup cache. The first controlled main-frame request runs before the
 fresh extension probe. Native API reads, rule editing, an allowed positive
 control and exact inactive usage budgets are checked independently.
 
-It runs in core and retains version 5.7.7 because only tests change. Run it with
+It runs in core and retains the checked-out production version. Run it with
 `node runner.mjs --filter=129` and a Developer Edition/Nightly or compatible ESR
 binary that permits persistent unsigned QA add-ons, including the helper.
 Firefox 145 Developer Edition reproduces
@@ -173,7 +173,7 @@ This lets the final real foreground sample finish before exhausted iframe and
 main-frame controls begin. Production accounting and permissions are unchanged;
 macOS arm64 must verify the candidate in its own CI.
 
-The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.7.
+The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.8.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
 session deadline and their Stop/completion-sound controls. Existing saved

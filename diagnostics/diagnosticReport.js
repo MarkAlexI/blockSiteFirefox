@@ -157,7 +157,7 @@ export function formatDiagnosticReportText(report) {
     `Last visible usage seconds: ${report.dailyLimits?.tracker?.lastVisibleSample?.currentUsageSeconds ?? 'not recorded'}`,
     '',
     '[Permissions and focus]',
-    `Host access: ${report.permissions?.hostAccess ? 'granted' : 'missing'}`,
+    `Host access: ${report.permissions?.hostAccess === true ? 'granted' : report.permissions?.hostAccess === false ? 'missing' : 'unknown'}`,
     `Focus active: ${yesNo(focus.active)}`,
     `Focus mode: ${focus.mode || 'blacklist'}`,
     `Hardcore: ${yesNo(focus.hardcore)}`,

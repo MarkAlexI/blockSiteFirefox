@@ -1,6 +1,6 @@
 {
   "name": "blockdistraction-extension",
-  "version": "5.7.7",
+  "version": "5.7.8",
   "private": true,
   "type": "module",
   "engines": {

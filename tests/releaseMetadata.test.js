@@ -13,6 +13,8 @@ const dnrBootstrapRules = JSON.parse(
 
 test('Firefox source metadata matches this release and CWS badge reads the published store version', () => {
   assert.equal(packageJson.version, manifest.version);
+  const recovery = readFileSync(new URL('../options/optionsRecovery.js', import.meta.url), 'utf8');
+  assert.equal(recovery.includes(`const pageVersion = '${manifest.version}'`), true);
   assert.equal(changelog.match(/^## \[([^\]]+)\]/m)?.[1], manifest.version);
   assert.equal(readme.includes('img.shields.io/chrome-web-store/v/kfhgdgokgjmdboidlhphajinmgpcmmec'), true);
   assert.equal(readme.includes('Chrome%20Web%20Store-v'), false);

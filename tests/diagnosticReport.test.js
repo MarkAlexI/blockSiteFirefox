@@ -7,6 +7,14 @@ import {
   formatDiagnosticReportText
 } from '../diagnostics/diagnosticReport.js';
 
+test('host access text distinguishes a confirmed denial from an unknown native result', () => {
+  for (const [hostAccess, expected] of [[true, 'granted'], [false, 'missing'], [null, 'unknown'], [undefined, 'unknown']]) {
+    const report = buildDiagnosticReport({ permissions: { hostAccess } });
+    const text = formatDiagnosticReportText(report);
+    assert.equal(text.split('\n').find(line => line.startsWith('Host access:')), `Host access: ${expected}`);
+  }
+});
+
 test('browser summary reports family, major version, and generic platform only', () => {
   assert.deepEqual(detectBrowserSummary({
     userAgent: 'Mozilla/5.0 (Linux; Android 11; Device Model) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36',

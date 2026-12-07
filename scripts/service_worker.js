@@ -1862,22 +1862,36 @@ async function checkAndRequestPermissions(details, options = {}) {
     assumeMissing: options.assumeMissing === true
   });
 
+  const errors = [];
   if (result.transitionedToMissing) {
-    await telemetryStore.recordError({
-      source: 'permissions',
-      code: 'host_access_missing',
-      operation: reason,
-      errorName: 'PermissionError'
-    });
-  } else if (result.error) {
-    await telemetryStore.recordError({
-      source: 'permissions',
-      code: 'check_failed',
-      operation: reason,
-      errorName: result.error?.name || 'Error'
-    });
+    errors.push({ code: 'host_access_missing', errorName: 'PermissionError' });
+  }
+  if (Object.hasOwn(result, 'error')) {
+    errors.push({ code: 'check_failed', errorName: result.error?.name || 'Error' });
+  }
+  if (Object.hasOwn(result, 'notificationError')) {
+    errors.push({ code: 'onboarding_failed', errorName: result.notificationError?.name || 'Error' });
+  }
+  const diagnosticCodes = {
+    state_read: 'diagnostic_state_read_failed',
+    state_write: 'diagnostic_state_write_failed',
+    event_write: 'diagnostic_event_write_failed'
+  };
+  for (const [phase, code] of Object.entries(diagnosticCodes)) {
+    const failure = result.diagnosticFailures?.find(item => item.phase === phase);
+    if (failure) errors.push({ code, errorName: failure.error?.name || 'Error' });
   }
 
+  // Reporting must not replace the actual native permission result. Only
+  // fixed codes and Error names leave the worker; diagnostic messages stay local.
+  const outcomes = await Promise.allSettled(errors.map(async error => telemetryStore.recordError({
+    source: 'permissions', operation: reason, ...error
+  })));
+  outcomes.forEach((outcome, index) => {
+    if (outcome.status === 'rejected') {
+      logger.error(`Permission check telemetry could not be persisted (${reason}/${errors[index].code}):`, outcome.reason);
+    }
+  });
   return result.granted;
 }
 
@@ -1986,7 +2000,7 @@ async function createDiagnosticReport() {
     try {
       hostAccess = await browser.permissions.contains({ origins: ['*://*/*'] });
     } catch {
-      hostAccess = false;
+      hostAccess = null;
     }
   }
 
