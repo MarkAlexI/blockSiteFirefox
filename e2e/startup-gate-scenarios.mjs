@@ -9,7 +9,7 @@ import { installNavigationRestartObserver, readNavigationRestartObserver,
 import { installStartupObserver, resetStartupObserver, triggerStartupProducer, readStartupObserver,
   releaseStartupObserver, removeStartupObserver } from './startup-gate-probe.mjs';
 import { createStartupGateRuntime } from './startup-gate-runtime.mjs';
-import { requireStartupGateEvidence } from './startup-gate-evidence.mjs';
+import { requireStartupGateEvidence, requireStartupPeriodicAlarms } from './startup-gate-evidence.mjs';
 import { waitForStartupGateCompletion } from './startup-gate-completion.mjs';
 import { COLD_SCHEDULE, coldMetadata, coldRequests } from './cold-message.mjs';
 
@@ -24,7 +24,8 @@ export async function readStartupState() {
   const api = globalThis.browser || chrome;
   return { ...await api.storage.local.get(['rules', 'ruleLists', 'activeRuleListId', 'rulesGeneration',
     'ruleRevisions', 'ruleListRevisions', 'dailyRuleUsage', 'focusSession', 'statistics']),
-    ...await api.storage.sync.get(['credentials']), dnr: await api.declarativeNetRequest.getDynamicRules() };
+    ...await api.storage.sync.get(['credentials']), dnr: await api.declarativeNetRequest.getDynamicRules(),
+    alarms: await api.alarms.getAll() };
 }
 const assignment = (listId, daily = false) => ({ listId, disabledByUser: false,
   blockingMode: daily ? 'daily_limit' : 'always', schedule: null, dailyLimit: daily ? { minutes: 10 } : null });
@@ -73,6 +74,7 @@ export const startupGateScenarios = [{
         const tabId = current.tabs.find(tab => tab.url === start).id;
         const alarms = await until(() => observer.evaluate(() => (globalThis.browser || chrome).alarms.getAll()),
           values => values.every(alarm => alarm.scheduledTime - Date.now() > 10000), 'real native alarm window');
+        requireStartupPeriodicAlarms(alarms);
         const earliestAlarm = Math.min(...alarms.map(alarm => alarm.scheduledTime));
         const before = await observer.evaluate(readStartupState);
         await observer.evaluate(async token => (globalThis.browser || chrome).storage.session.set({

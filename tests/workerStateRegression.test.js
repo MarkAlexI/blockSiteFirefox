@@ -91,7 +91,8 @@ async function withWorker(callback, {
   dnrLimits = {},
   scripting = null,
   supportsWindows = !TEST_FIREFOX_ANDROID,
-  waitAfterImport = true
+  waitAfterImport = true,
+  prepareApi = null
 } = {}) {
   const api = createExtensionApi({
     session,
@@ -225,6 +226,8 @@ async function withWorker(callback, {
     fetchHandler = handler;
   };
 
+  if (prepareApi) await prepareApi(api);
+
   const previousFetch = globalThis.fetch;
   globalThis.fetch = (...args) => fetchHandler(...args);
   try {
@@ -255,6 +258,115 @@ let closeTabsMatchingRules;
 let closeNonWhitelistedTabs;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function until(predicate,label){for(let i=0;i<1000;i++){if(predicate())return;await tick();}throw new Error(label);}
+
+const startupPeriodicNames = ['check_pro_expiry', 'update_scheduled_rules'];
+function observeStartupAlarmCreates(api, calls) {
+  const create = api.alarms.create.bind(api.alarms);
+  api.alarms.create = async (name, details) => {
+    calls.push({ name, ...structuredClone(details) });
+    await create(name, details);
+    // Native Alarm objects expose scheduledTime, not AlarmCreateInfo.when.
+    api.alarmValues.get(name).scheduledTime = details.when ?? Date.now() +
+      (details.delayInMinutes ?? details.periodInMinutes) * 60000;
+  };
+}
+
+function startupBusinessState(api) {
+  const local = api.storage.local.data;
+  return structuredClone({ rules: local.rules, ruleLists: local.ruleLists,
+    rulesGeneration: local.rulesGeneration, ruleRevisions: local.ruleRevisions,
+    ruleListRevisions: local.ruleListRevisions, activeRuleListId: local.activeRuleListId,
+    focusSession: local.focusSession, dailyRuleUsage: local.dailyRuleUsage,
+    statistics: local.statistics, dnr: api.dynamicRules,
+    credentials: Object.fromEntries(['isPro', 'licenseKey', 'installationDate', 'isLegacyUser']
+      .map(key => [key, api.storage.sync.data.credentials[key]])) });
+}
+
+test('startup alarms: cold import shares pending setup with overlapping startup and browser-update events',
+  { timeout: 5000 }, async () => {
+    const held = createDeferred(), calls = [], reads = [];
+    await withWorker(async ({ api, startup }) => {
+      const pending = [startup(), startup(), api.runtime.onInstalled.listeners[0]({ reason: 'browser_update' })];
+      try {
+        await tick();
+        assert.deepEqual(reads.sort(), [...startupPeriodicNames].sort(), 'one shared pending native alarm read per name');
+        assert.deepEqual(calls, [], 'creation cannot precede the delayed native reads');
+      } finally { held.resolve(); }
+      await Promise.all(pending);
+      assert.deepEqual(calls.map(call => call.name).sort(), [...startupPeriodicNames].sort());
+      assert.equal(api.alarmValues.get('check_pro_expiry').periodInMinutes, 1440);
+      assert.equal(api.alarmValues.get('update_scheduled_rules').periodInMinutes, 1);
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+      assert.equal(api.alarmValues.has('end_focus_session'), false);
+      assert.deepEqual(api.dynamicRules, []);
+    }, { waitAfterImport: false, prepareApi(api) {
+      observeStartupAlarmCreates(api, calls);
+      const get = api.alarms.get.bind(api.alarms);
+      api.alarms.get = async (name, callback) => {
+        if (startupPeriodicNames.includes(name)) { reads.push(name); await held.promise; }
+        return get(name, callback);
+      };
+    } });
+  });
+
+test('startup alarms: repeated real initialization paths preserve active Hardcore Focus, DNR and millisecond budgets',
+  { timeout: 5000 }, async () => {
+    const calls = [];
+    await withWorker(async ({ api, startup, send }) => {
+      await startup();
+      assert.equal((await send({ type: 'start_focus_session', duration: 10, isHardcore: true })).success, true);
+      const before = startupBusinessState(api), alarms = structuredClone([...api.alarmValues]);
+      assert.equal(before.focusSession.isHardcore, true);
+      assert.ok(before.dnr.some(rule => rule.id === 21), 'active Focus has an actual production DNR rule');
+      const initialCreates = calls.length;
+      await startup();
+      await Promise.all([startup(), startup(), api.runtime.onInstalled.listeners[0]({ reason: 'browser_update' })]);
+      assert.deepEqual(startupBusinessState(api), before, 'logical state and statistics remain unchanged');
+      assert.deepEqual([...api.alarmValues], alarms, 'all existing periodic and Focus deadlines remain unchanged');
+      assert.equal(calls.length, initialCreates, 'initialization does not recreate existing alarms');
+    }, { local: { activeRuleListId: 'general', rules: [makeFocusRule(21, 'general')],
+      dailyRuleUsage: { version: 2, date: getLocalDateKey(), usageSeconds: { '21:general': 123 },
+        usageRemaindersMs: { '21:general': 417 }, lastSample: null } },
+      prepareApi(api) { observeStartupAlarmCreates(api, calls); } });
+  });
+
+test('startup alarms: a later missing periodic alarm is restored once without shifting the surviving deadline',
+  { timeout: 5000 }, async () => {
+    const calls = [];
+    await withWorker(async ({ api, startup }) => {
+      await startup();
+      const before = startupBusinessState(api);
+      const minute = structuredClone(api.alarmValues.get('update_scheduled_rules'));
+      calls.length = 0; api.alarmValues.delete('check_pro_expiry');
+      await Promise.all([startup(), startup()]);
+      assert.deepEqual(calls.map(call => call.name), ['check_pro_expiry']);
+      assert.equal(api.alarmValues.get('check_pro_expiry').periodInMinutes, 1440);
+      assert.deepEqual(api.alarmValues.get('update_scheduled_rules'), minute);
+      assert.deepEqual(startupBusinessState(api), before);
+    }, { prepareApi(api) { observeStartupAlarmCreates(api, calls); } });
+  });
+
+test('startup alarms: one rejected cold alarm read leaves its sibling working and is retried on startup',
+  { timeout: 5000 }, async () => {
+    const calls = []; let fail = true;
+    await withWorker(async ({ api, startup }) => {
+      await until(() => api.alarmValues.has('update_scheduled_rules'), 'independent minute alarm creation');
+      assert.equal(api.alarmValues.has('check_pro_expiry'), false);
+      const minute = structuredClone(api.alarmValues.get('update_scheduled_rules'));
+      await startup();
+      assert.deepEqual(calls.map(call => call.name).sort(), [...startupPeriodicNames].sort());
+      assert.deepEqual(api.alarmValues.get('update_scheduled_rules'), minute);
+      assert.equal(api.alarmValues.get('check_pro_expiry').periodInMinutes, 1440);
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+    }, { prepareApi(api) {
+      observeStartupAlarmCreates(api, calls);
+      const get = api.alarms.get.bind(api.alarms);
+      api.alarms.get = (name, callback) => {
+        if (name === 'check_pro_expiry' && fail) { fail = false; return Promise.reject(new Error('controlled alarm read failure')); }
+        return get(name, callback);
+      };
+    } });
+  });
 
 function focusStopCounter(api, name) {
   return Object.values(api.storage.local.data.telemetryBuckets || {})

@@ -200,6 +200,19 @@ navigation-first and same-task first actions, exact replies and retained
 fragments/budgets. Only the temporary worker gains a first-import probe;
 production runtime files and manifest permissions remain unchanged.
 
+Scenario 117 explicitly requires `check_pro_expiry` (1440 minutes) and
+`update_scheduled_rules` (1 minute), finite native `scheduledTime` values and
+unique alarm names before the cold wake, while native storage is held and in
+the final snapshot. Both periodic deadlines must stay equal to their pre-wake
+values; the timing fence must match the observed inventory. An empty `getAll()`
+is a failure and the test never creates or repairs alarms. The four worker
+regressions exercise actual initialization handlers with modeled APIs: pending
+setup shared by cold import/startup/browser-update, repeated active Hardcore
+Focus initialization, repair of one missing alarm and isolated alarm-read
+failure. These checks do not claim full-process restart, first-install Popup,
+complete conditional-alarm inventory or physical device sleep/wake coverage.
+
+
 Scenario 116 measures forty distinct custom redirects with real held HTTP
 301/302 responses, a successful landing and a repeated-pair loop control.
 Every native checkpoint and counter is checked; encoded fragments and

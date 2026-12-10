@@ -136,6 +136,8 @@ function evidence() {
     const before={rules:[{id:21},{id:22}],rulesGeneration:'saved',ruleRevisions:{21:'a',22:'b'},activeRuleListId:'general',
       ruleLists:[{id:'general',name:'General'},{id:'list-1',name:'Study'},{id:'list-2',name:'Work'}],ruleListRevisions:{general:'g','list-1':'s','list-2':'w'},
       focusSession:{focusActive:false},credentials:{isPro:true},dnr:[rule],
+      alarms:[{name:'check_pro_expiry',periodInMinutes:1440,scheduledTime:base+60000},
+        {name:'update_scheduled_rules',periodInMinutes:1,scheduledTime:base+90000}],
       dailyRuleUsage:{usageSeconds:{'21:general':123,'21:list-1':43},usageRemaindersMs:{'21:general':417,'21:list-1':991},lastSample:null},
       statistics:{totalRedirects:0,redirectsToday:0,totalBlocked:0,blockedToday:0,successfulFocusSessions:7}};
     const ids=['pro','schedule','rename','stale-generation','stale-revision'];
@@ -191,4 +193,33 @@ test('startup oracle rejects double counters, repeated wire targets and a missin
     e=>e.cases[0].final.tabs[0].url=e.cases[0].target.split('#')[0]]){
     const e=evidence();change(e);assert.throws(()=>requireStartupGateEvidence(e));
   }
+});
+
+// These mutations model broken receipts. They must fail the same oracle used
+// by the native scenario, even when all navigation/storage checks still pass.
+for (const phase of ['before', 'held', 'final']) {
+  const stateOf = item => phase === 'before' ? item.before : item[phase].state;
+  for (const [name, mutate] of [
+    ['absent alarm observation', state => { delete state.alarms; }],
+    ['empty alarm inventory', state => { state.alarms = []; }],
+    ['missing expiry alarm', state => { state.alarms.shift(); }],
+    ['missing minute alarm', state => { state.alarms.pop(); }],
+    ['wrong expiry period', state => { state.alarms[0].periodInMinutes = 1; }],
+    ['wrong minute period', state => { state.alarms[1].periodInMinutes = 1440; }],
+    ['duplicate alarm name', state => { state.alarms.push({ ...state.alarms[0] }); }],
+    ['missing native scheduled time', state => { delete state.alarms[0].scheduledTime; }]
+  ]) test(`startup alarm oracle rejects ${name} at ${phase}`, () => {
+    const value = evidence();
+    mutate(stateOf(value.cases[0]));
+    assert.throws(() => requireStartupGateEvidence(value), /alarm/i);
+  });
+}
+for (const phase of ['held', 'final']) test(`startup alarm oracle rejects a postponed periodic deadline at ${phase}`, () => {
+  const value = evidence();
+  value.cases[0][phase].state.alarms[1].scheduledTime += 1000;
+  assert.throws(() => requireStartupGateEvidence(value), /alarm/i);
+});
+test('startup alarm oracle rejects an infinite timing fence even with valid alarms', () => {
+  const value = evidence(); value.cases[0].earliestAlarm = Infinity;
+  assert.throws(() => requireStartupGateEvidence(value), /alarm/i);
 });

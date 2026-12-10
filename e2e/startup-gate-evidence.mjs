@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
 import { assertColdReplies } from './cold-message.mjs';
 
+const PERIODIC_ALARMS = [['check_pro_expiry', 1440], ['update_scheduled_rules', 1]];
+
+// Read-only acceptance: missing alarms must not be repaired by the test, and
+// an empty getAll() must not pass the timing precondition vacuously.
+export function requireStartupPeriodicAlarms(alarms) {
+  assert.ok(Array.isArray(alarms), 'native alarm inventory must be observed');
+  assert.equal(new Set(alarms.map(alarm => alarm.name)).size, alarms.length, 'unique native alarm names');
+  for (const alarm of alarms) assert.ok(Number.isFinite(alarm.scheduledTime), 'native alarm scheduledTime');
+  for (const [name, period] of PERIODIC_ALARMS) {
+    const alarm = alarms.find(alarm => alarm.name === name);
+    assert.ok(alarm, `required periodic alarm: ${name}`);
+    assert.equal(alarm.periodInMinutes, period, `periodic alarm period: ${name}`);
+  }
+}
+
 export function requireStartupGateEvidence(e) {
   assert.deepEqual(e.cases.map(item => item.order), ['messages-first', 'navigation-first', 'same-task']);
   assert.equal(e.provenance.manifestUnchanged, true);
   assert.deepEqual(e.provenance.changes, ['scripts/service_worker.js', 'scripts/h03-startup-gate.js']);
   for (const item of e.cases) {
+    for (const snapshot of [item.before, item.held.state, item.final.state]) {
+      requireStartupPeriodicAlarms(snapshot.alarms);
+      for (const [name] of PERIODIC_ALARMS) assert.equal(
+        snapshot.alarms.find(alarm => alarm.name === name).scheduledTime,
+        item.before.alarms.find(alarm => alarm.name === name).scheduledTime,
+        `cold initialization preserves the existing alarm deadline: ${name}`);
+    }
+    assert.equal(item.earliestAlarm, Math.min(...item.before.alarms.map(alarm => alarm.scheduledTime)),
+      'native alarm timing fence matches the observed inventory');
     assert.equal(item.stopped.state, 'stopped'); assert.equal(item.stopped.contextId, null);
     assert.equal(item.afterNative.state, 'running');
     assert.notEqual(item.afterNative.contextId, item.beforeNative.contextId, 'real new background realm');
