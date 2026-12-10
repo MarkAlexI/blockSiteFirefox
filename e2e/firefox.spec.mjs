@@ -1,3 +1,4 @@
+import { scriptingSerializationScenarios } from './scripting-serialization-scenarios.mjs';
 import { startupGateScenarios } from './startup-gate-scenarios.mjs';
 import { dnrEmptyPeerScenarios } from './dnr-empty-peer-scenarios.mjs';
 import { discardNeighborScenarios } from './discard-neighbor-scenarios.mjs';
@@ -346,3 +347,5 @@ scenarios.push(...startupGateScenarios);
 scenarios.push(...dnrEmptyPeerScenarios);
 scenarios.push(...frameProcessScenarios);
 scenarios.push(...discardNeighborScenarios);
+
+scenarios.push(...scriptingSerializationScenarios);

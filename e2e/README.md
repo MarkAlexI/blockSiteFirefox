@@ -162,7 +162,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **130 = 115 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **132 = 117 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -339,12 +339,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 26 selected scenarios
+The additional `compatibility` group executes 27 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-130; compatibility repeats those bodies on another browser.
+132; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror
@@ -1616,3 +1616,23 @@ the published BiDi context URL and the restored document. In pinned Firefox
 not a document-readiness barrier. Pending observations are retained alongside
 the final tab/context/document evidence. The wait performs reads only, has no
 scenario restart or fallback activation, and propagates protocol errors.
+
+
+## Scripting result data contract (132)
+
+Scenario 132 imports the production `readAndObserveDailyLimitVisibility` and
+passes that exact function to the real `scripting.executeScript` API. Its raw
+result is inspected inside the extension context before BiDi/Playwright JSON
+transport can normalize a class, accessor or unsupported value. The exact
+`{ visibilityState, hidden, hasFocus }` plain data shape must survive both JSON
+and structured clone unchanged. Top frame, native DOM controls and a real
+visible → hidden → visible tab sequence are required; no args are passed by
+the production probe. Native DNR blocking, its HTTP positive control and exact
+inactive 123417/43991ms budgets remain required.
+
+Node guards reject rich/undefined/function/accessor/Proxy/cyclic data before
+serialization; production-tracker tests compare both modeled transports,
+including nullable hasFocus and exact foreground accounting with remainders.
+The helpers do not change extension runtime, CSP, permissions or accounting.
+This is warm desktop API acceptance, not physical Android visibility, OS sleep,
+Safari/WebKit acceptance or a change to browser serialization defaults.

@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { createDailyLimitTracker, isDailyLimitVisibilitySender } from '../rules/dailyLimitTracker.js';
 import { DailyLimitManager } from '../rules/dailyLimitManager.js';
+import { requirePlainJsonData, inspectVisibilityData } from '../e2e/scripting-serialization-data.mjs';
 
-function fixture(initialVisibility = 'hidden') {
+function fixture(initialVisibility = 'hidden', transport = 'direct') {
   const start = Date.parse('2026-11-03T12:00:00Z');
   let clock = start, generation = 0, probeHook = () => {};
-  const data = {}, pending = [], listeners = new Map(), messages = [];
+  const data = {}, pending = [], listeners = new Map(), messages = [], scriptCalls = [];
   const storage = {
     async get() { return structuredClone(data); },
     async set(values) { Object.assign(data, structuredClone(values)); }
@@ -28,14 +29,28 @@ function fixture(initialVisibility = 'hidden') {
     pending.push(result);return result;
   } };
   class ClockDate extends Date { static now() { return clock; } }
-  const realm = vm.createContext({ document, browser: { runtime }, Date: ClockDate, console });
+  const realm = vm.createContext({ document, browser: { runtime }, Date: ClockDate, console, structuredClone });
+  if (transport !== 'direct') vm.runInContext(
+    `globalThis.requirePlainJsonData = (${requirePlainJsonData.toString()});
+     globalThis.inspectVisibilityData = (${inspectVisibilityData.toString()});`, realm);
   const tracker = createDailyLimitTracker({
     tabsApi: {
       async query(query) { return query.active ? [structuredClone(selected)] : [structuredClone(tab)]; },
       async get(id) { return structuredClone(id === tab.id ? tab : selected); }
     },
-    scriptingApi: { async executeScript({ func }) {
-      const result = vm.runInContext(`(${func.toString()})()`, realm);
+    scriptingApi: { async executeScript(details) {
+      const { func } = details;
+      let result = vm.runInContext(`(${func.toString()})()`, realm);
+      if (transport !== 'direct') {
+        requirePlainJsonData(details.target);
+        if (Object.hasOwn(details, 'args')) requirePlainJsonData(details.args);
+        realm.__rawVisibility = result;
+        const inspected = vm.runInContext('inspectVisibilityData(__rawVisibility)', realm);
+        delete realm.__rawVisibility;
+        scriptCalls.push({ target: details.target, argsPresent: Object.hasOwn(details, 'args'),
+          inspected: JSON.parse(JSON.stringify(inspected)) });
+        result = transport === 'json' ? JSON.parse(inspected.encoded) : structuredClone(result);
+      }
       probeHook();
       return [{ frameId: 0, result }];
     } },
@@ -49,7 +64,7 @@ function fixture(initialVisibility = 'hidden') {
     getNow: () => new Date(clock), getStateGeneration: () => generation, logger: { info() {}, log() {} }
   });
   return {
-    start, data, manager, tracker, tab, messages, document,
+    start, data, manager, tracker, tab, messages, document, scriptCalls,
     listenerCount: () => (listeners.get('visibilitychange') || []).length,
     invalidate: () => { generation++; },
     setProbeHook: hook => { probeHook = hook; },
@@ -186,5 +201,36 @@ for (const unavailable of [{ discarded: true }, { status: 'loading' }]) {
     await f.tracker.observeMatchingPages();
     assert.equal(f.listenerCount(), 0);
     assert.deepEqual(f.data, {});
+  });
+}
+
+for (const visibility of ['visible', 'hidden']) for (const focus of ['native', 'false', 'unavailable']) {
+  test(`production tracker keeps exact budgets across JSON and structured clone: ${visibility}/${focus}`, async () => {
+    const fixtures = [];
+    for (const transport of ['json', 'structured_clone']) {
+      const f = fixture(visibility, transport); fixtures.push(f);
+      if (focus === 'false') f.document.hasFocus = () => false;
+      if (focus === 'unavailable') f.document.hasFocus = undefined;
+      await f.sample(); await f.sample();
+      f.setTime(10417); await f.sample();
+      f.setTime(20408); await f.visibility('hidden');
+      f.setTime(60777); await f.visibility('visible');
+      f.setTime(101777); await f.sample();
+      f.setTime(111768); await f.visibility('hidden');
+      const stored = f.data.dailyRuleUsage;
+      const milliseconds = (stored.usageSeconds['1:general'] || 0) * 1000 +
+        (stored.usageRemaindersMs?.['1:general'] || 0);
+      assert.equal(milliseconds, visibility === 'visible' ? 71399 : 50991);
+      assert.equal(f.listenerCount(), 1, 'serialization does not duplicate the production observer');
+      assert.ok(f.scriptCalls.length >= 4);
+      for (const call of f.scriptCalls) {
+        assert.deepEqual(call.target, { tabId: 11 });
+        assert.equal(call.argsPresent, false);
+        assert.equal(call.inspected.checkedBeforeTransport, true);
+        if (focus === 'unavailable') assert.equal(call.inspected.value.hasFocus, null);
+      }
+    }
+    assert.deepEqual(fixtures[0].data, fixtures[1].data, 'whole seconds, remainders and last owner match');
+    assert.deepEqual(fixtures[0].scriptCalls, fixtures[1].scriptCalls, 'identical plain data in both modeled transports');
   });
 }

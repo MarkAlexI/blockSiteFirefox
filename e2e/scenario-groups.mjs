@@ -8,7 +8,7 @@ export const macosSmokeScenarioIds = Object.freeze([
 // Keep the historical ESR 115 inventory separate from current Firefox 128
 // acceptance. Cold DNR must also work before opening extension UI on 128.
 export const compatibilityScenarioIds = Object.freeze(['01', '05', '06', '07', '21', '25', '46']);
-export const desktop128ScenarioIds = Object.freeze([...compatibilityScenarioIds, '66', '112', '113', '114', '115', '116', '117', '118', '119', '120', '121', '122', '123', '124', '125', '126', '127', '128', '130']);
+export const desktop128ScenarioIds = Object.freeze([...compatibilityScenarioIds, '66', '112', '113', '114', '115', '116', '117', '118', '119', '120', '121', '122', '123', '124', '125', '126', '127', '128', '130', '132']);
 export const compatibilityIdsFor = group => group === 'esr115' ? compatibilityScenarioIds : desktop128ScenarioIds;
 
 // Calendar boundaries, scheduled expiry and native idle/alarm wake deliberately
