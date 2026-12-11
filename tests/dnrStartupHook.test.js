@@ -8,9 +8,11 @@ import { runInNewContext } from 'node:vm';
 // unit-test job. These API models prove ordering, not native browser readiness.
 const source = readFileSync(new URL('../e2e/fixtures.mjs', import.meta.url), 'utf8');
 const method = (name, next) => source.slice(source.indexOf(`  async ${name}(`), source.indexOf(`\n  async ${next}(`));
+const launchMethods = `({${method('launch', 'keepOnlyTab')}, ${method('keepOnlyTab', 'newPage')}})`;
 
 test('actual Firefox launch waits for the DNR observer before opening extension UI or reading startup storage', async () => {
   const events = [];
+  const preferences = new Map();
   let enter, release;
   const entered = new Promise(resolve => { enter = resolve; });
   const held = new Promise(resolve => { release = resolve; });
@@ -26,10 +28,11 @@ test('actual Firefox launch waits for the DNR observer before opening extension 
   };
   class Options {
     enableBidi() { return this; } addArguments() { return this; } set() { return this; }
-    setAcceptInsecureCerts() { return this; } setPreference() { return this; }
+    setAcceptInsecureCerts() { return this; }
+    setPreference(key, value) { preferences.set(key, value); return this; }
   }
   const harness = {
-    config: { headless: true, installation: 'persistent', output: '/unused' }, result: {},
+    config: { headless: true, installation: 'persistent', restoreSessionOnStartup: true, output: '/unused' }, result: {},
     profile: '/unused/profile', id: 'owned-addon', uuid: 'owned-uuid', baseUrl: 'moz-extension://owned-uuid',
     proxy: { port: 4000, ca: 'TEST CERT' }, command: async () => {},
     newPage: async () => {
@@ -37,15 +40,17 @@ test('actual Firefox launch waits for the DNR observer before opening extension 
       return { context: 'probe', evaluate: async () => { events.push('extension read'); return reads++ === 0 ? 'owned-addon' : true; } };
     }
   };
-  const launch = runInNewContext(`({${method('launch', 'newPage')}}).launch`, {
+  Object.assign(harness, runInNewContext(launchMethods, {
     assert, path, process: { env: {} }, Buffer, Date, URL,
     allocateLoopbackPorts: async () => [3001, 3002, 3003], assertLoopbackPortsAvailable: async () => {},
     firefox: { Options, Driver: { createSession: async () => driver }, Context: { CHROME: 'chrome', CONTENT: 'content' } },
     DriverService: class {}, open: async () => ({ fd: 1, close: async () => {} }),
     equalEventually: async (read, expected) => assert.equal(await read(), expected)
-  });
-  const running = launch.call(harness, { restarted: true, beforeExtensionProbe: async evidence => {
+  }));
+  const running = harness.launch({ restarted: true, beforeExtensionProbe: async evidence => {
     assert.equal(evidence.processId, 123); assert.ok(Number.isFinite(evidence.launchedAt));
+    assert.ok(evidence.driverAttachedAt >= evidence.launchedAt);
+    assert.equal(preferences.get('browser.startup.page'), 3);
     events.push('DNR entered'); enter(); await held; events.push('DNR complete');
   } });
   assert.equal(await Promise.race([entered.then(() => true), running.then(() => false)]), true);
@@ -66,8 +71,10 @@ test('actual Firefox restart forwards the pre-UI observer after normal quit and 
       assert.equal(options.beforeExtensionProbe, observer);
     }
   };
-  await restart.call(harness, { beforeExtensionProbe: observer });
-  assert.deepEqual(events, ['capture before quit', 'normal quit', 'new process']);
+  await restart.call(harness, { beforeExtensionProbe: observer,
+    beforeBrowserQuit: () => events.push('select only the HTTP tab'),
+    afterBrowserQuit: () => events.push('arm HTTP probe') });
+  assert.deepEqual(events, ['capture before quit', 'select only the HTTP tab', 'normal quit', 'arm HTTP probe', 'new process']);
   harness.config.installation = 'temporary';
   await assert.rejects(restart.call(harness), /persistent/);
 });
@@ -97,13 +104,13 @@ function initialInstallModel(equalEventually) {
     },
     newPage: async () => ({ context: 'probe', evaluate: async () => state.reads++ === 0 ? 'owned-addon' : state.migrated })
   };
-  const launch = runInNewContext(`({${method('launch', 'newPage')}}).launch`, {
+  Object.assign(harness, runInNewContext(launchMethods, {
     assert, path, process: { env: {} }, Buffer, Date, URL,
     allocateLoopbackPorts: async () => [3001, 3002, 3003], assertLoopbackPortsAvailable: async () => {},
     firefox: { Options, Driver: { createSession: async () => driver }, Context: { CHROME: 'chrome', CONTENT: 'content' } },
     DriverService: class {}, open: async () => ({ fd: 1, close: async () => {} }), equalEventually
-  });
-  return { harness, state, events, launch: () => launch.call(harness) };
+  }));
+  return { harness, state, events, launch: () => harness.launch() };
 }
 
 test('initial Firefox seed boundary requires migration and the actual owned install page before closing it', async () => {

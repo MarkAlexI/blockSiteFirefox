@@ -310,6 +310,7 @@ export class ExtensionHarness {
     options.set('unhandledPromptBehavior', 'accept');
     options.setAcceptInsecureCerts(false);
     options.setPreference('intl.accept_languages', 'en-US,en');
+    if (this.config.restoreSessionOnStartup) options.setPreference('browser.startup.page', 3);
     options.setPreference('extensions.webextensions.uuids', JSON.stringify({
       ...this.config.extraExtensionUuids, [this.id]: this.uuid
     }));
@@ -341,6 +342,7 @@ export class ExtensionHarness {
       launchEvidence.launchedAt = Date.now();
       this.driver = await firefox.Driver.createSession(options, this.service);
       const capabilities = await this.driver.getCapabilities();
+      launchEvidence.driverAttachedAt = Date.now();
       this.sessionReady = true;
       this.result.browser = Object.fromEntries([...capabilities.keys()].map(key => [key, capabilities.get(key)]));
       launchEvidence.webSocketUrl = capabilities.get('webSocketUrl');
@@ -419,15 +421,19 @@ export class ExtensionHarness {
       const { contexts } = await this.command('browsingContext.getTree', { maxDepth: 0 });
       return contexts.some(context => context.url === `${this.baseUrl}/${this.manifest.options_ui.page}`);
     }, true, restarted ? 'startup migration' : 'startup migration and native install page', 20_000);
+    await this.keepOnlyTab(this.probe);
+    if (this.config.grantHostAccess) await this.grantHostAccess();
+    this.phase = 'seed';
+  }
+
+  async keepOnlyTab(page) {
     const handles = await this.driver.getAllWindowHandles();
     for (const handle of handles) {
-      if (handle === this.probe.context) continue;
+      if (handle === page.context) continue;
       await this.driver.switchTo().window(handle);
       await this.driver.close();
     }
-    await this.driver.switchTo().window(this.probe.context);
-    if (this.config.grantHostAccess) await this.grantHostAccess();
-    this.phase = 'seed';
+    await this.driver.switchTo().window(page.context);
   }
 
   async newPage(url = 'about:blank') {
@@ -660,9 +666,10 @@ export class ExtensionHarness {
     return this.interruptionEvidence;
   }
 
-  async restart({ timezone = this.timezone, beforeExtensionProbe = null, afterBrowserQuit = null } = {}) {
+  async restart({ timezone = this.timezone, beforeExtensionProbe = null, beforeBrowserQuit = null, afterBrowserQuit = null } = {}) {
     if (this.config.installation !== 'persistent') throw new EnvironmentError('Restart requires a persistent add-on installation. Use Developer Edition/Nightly or BD_SIGNED_XPI.');
     await this.capture('before-restart');
+    await beforeBrowserQuit?.();
     await this.driver.quit();
     this.driver = null;
     this.options = [];

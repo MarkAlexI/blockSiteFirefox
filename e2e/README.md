@@ -444,11 +444,10 @@ See [scope, controls and remaining acceptance](mutation-recovery.md).
 
 ## DNR startup measurement (tests only, 2026-10-28)
 
-New scenario 66 measures a real main-frame DNR navigation after persistent
-browser restart, before opening the first extension UI. The observation starts
-after WebDriver attachment; it does not cover earliest restored-tab traffic.
-Current inventory: **68 = 66 core + 1 overdue + 1 upgrade**.
-See [scope, HTTP evidence and timing bounds](dnr-readiness.md).
+Scenario 66 requires the first sampled navigation after a full browser restart
+to be blocked before it reaches HTTP. CI samples after WebDriver attachment
+and before extension UI. Set `BD_DNR_SESSION_RESTORE=1` for the earlier
+navigation issued by a restored tab. See [scope and evidence](dnr-readiness.md).
 
 ## Logger and DNR diagnostics 5.5.5
 

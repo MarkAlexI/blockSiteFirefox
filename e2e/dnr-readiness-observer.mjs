@@ -1,28 +1,32 @@
+import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readDnrDocument } from './dnr-document-observation.mjs';
-import { assertDnrReadiness, dnrReadinessReport } from './dnr-readiness.mjs';
+import { assertDnrReadiness, assertFirstDnrNavigationBlocked, dnrReadinessReport } from './dnr-readiness.mjs';
 
 // A tabs.update fallback can replace an allowed HTTP document before its own
 // 50 ms continuation runs. That blocked page is not proof of native DNR. Keep
 // its wire receipt, then resume the ordinary main-frame producer before UI.
 export async function observeDnrReadiness({ probe, extensionOrigin, observationFloorAt,
-  readDocument, navigateControl, postHttpBlocks, now = Date.now, wait = delay }) {
+  readDocument, navigateControl, postHttpBlocks, requireFirst = false, now = Date.now, wait = delay }) {
   const deadline = now() + 15000;
   const continuedDocuments = new Set();
-  await navigateControl();
+  if (!requireFirst) assert.equal(typeof navigateControl, 'function', 'measurement needs a control navigation');
+  await navigateControl?.();
   while (now() < deadline) {
     const document = await readDnrDocument(readDocument);
     const at = now();
+    const { attempts, allowedRequests } = probe.snapshot();
+    if (requireFirst) assert.equal(allowedRequests.length, 0, 'first startup navigation reached HTTP');
     if (at >= deadline) break;
     if (document) {
       const url = new URL(document.url);
       const origin = url.origin === 'null' ? `${url.protocol}//${url.host}` : url.origin;
-      const last = probe.snapshot().attempts.at(-1);
+      const last = attempts.at(-1);
       if (origin === extensionOrigin && url.pathname === '/blocked.html' &&
           url.searchParams.get('url') === probe.host && url.searchParams.get('reason') === 'always' &&
           last && Number.isFinite(document.documentOrigin) && document.documentOrigin >= last.documentOrigin &&
           at >= Math.max(last.at, observationFloorAt)) {
-        const received = probe.snapshot().allowedRequests.find(request => request.attemptId === last.id);
+        const received = allowedRequests.find(request => request.attemptId === last.id);
         if (received) {
           if (!continuedDocuments.has(document.documentOrigin)) {
             continuedDocuments.add(document.documentOrigin);
@@ -31,7 +35,8 @@ export async function observeDnrReadiness({ probe, extensionOrigin, observationF
           }
         } else {
           const report = dnrReadinessReport(probe, { ...document, at }, { extensionOrigin, observationFloorAt });
-          assertDnrReadiness(report);
+          if (requireFirst) assertFirstDnrNavigationBlocked(report);
+          else assertDnrReadiness(report);
           return report;
         }
       }

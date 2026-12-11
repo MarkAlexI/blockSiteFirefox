@@ -133,3 +133,8 @@ export function assertDnrReadiness(report) {
     assert.ok(Number.isFinite(report[key]) && report[key] >= 0, key);
   }
 }
+
+export function assertFirstDnrNavigationBlocked(report) {
+  assertDnrReadiness(report);
+  assert.equal(report.earlyAllowedRequests, 0, 'first startup navigation reached HTTP');
+}

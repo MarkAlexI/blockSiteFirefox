@@ -34,6 +34,24 @@ test('first native block passes without an extra control navigation', async t =>
   assert.deepEqual(m.postHttpBlocks, []);
 });
 
+test('first-navigation acceptance fails on an HTTP receipt before a later native block', async t => {
+  const m = model(t);
+  let navigations = 0;
+  m.options.navigateControl = async () => m.attempt(++navigations === 1);
+  await assert.rejects(observeDnrReadiness({ ...m.options, requireFirst: true }), /first startup navigation reached HTTP/);
+  assert.equal(navigations, 1);
+  assert.deepEqual(m.probe.snapshot().allowedRequests.map(row => row.attemptId), [1]);
+});
+
+test('the restored document can prove the first block without an automation navigation', async t => {
+  const m = model(t);
+  m.attempt();
+  const report = await observeDnrReadiness({ ...m.options, requireFirst: true, navigateControl: undefined });
+  assert.equal(report.firstAttemptBlocked, true);
+  assert.equal(report.earlyAllowedRequests, 0);
+  assert.equal(m.navigations, 0);
+});
+
 test('post-HTTP block resumes a fresh main-frame attempt and retains every early receipt', async t => {
   const m = model(t);
   let navigations = 0;
