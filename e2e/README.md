@@ -162,7 +162,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **132 = 117 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **133 = 118 core + 12 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -339,12 +339,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 27 selected scenarios
+The additional `compatibility` group executes 28 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-132; compatibility repeats those bodies on another browser.
+133; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror
@@ -1635,3 +1635,23 @@ including nullable hasFocus and exact foreground accounting with remainders.
 The helpers do not change extension runtime, CSP, permissions or accounting.
 This is warm desktop API acceptance, not physical Android visibility, OS sleep,
 Safari/WebKit acceptance or a change to browser serialization defaults.
+
+## First toolbar Popup during installation (133)
+
+Scenario 133 uses a fresh Firefox profile and opens the native toolbar Popup
+before the install Options tab appears. An owned copy of the AMO runtime holds
+delivery of the first successful native rules-initialization read. X11 input
+performs one trusted Add and Save while the read is held. The native event page
+must receive the save before release and send one successful response after it.
+
+After the normal install boundary, the test reads exactly one saved rule and
+its native DNR rule. The target reaches loopback HTTP before install and must
+be redirected before HTTP on its first post-install navigation. An unrelated
+URL still reaches HTTP. The clean profile supplies all install state, and the
+probe lives in the disposable XPI.
+
+Run `xvfb-run -a node runner.mjs --headed --filter=133` on Linux with the
+desktop dependencies used in CI. The test runs in core and Firefox 128
+compatibility. Use an instrumented development XPI, with temporary installation
+on release channels via `BD_INSTALLATION=temporary`. The test measures this
+install-time overlap on desktop.

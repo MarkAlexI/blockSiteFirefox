@@ -9,14 +9,14 @@ const runtimePaths = ['_locales', 'backup', 'blocked.html', 'diagnostics', 'dom'
   'schedules', 'scripts', 'styles', 'telemetry', 'update', 'utils'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
-export async function createStartupGateRuntime(source) {
+export async function createStartupGateRuntime(source, probe = installStartupGate, argument) {
   const directory = await mkdtemp(path.join(tmpdir(), 'bd-h03-runtime-'));
   try {
     for (const name of runtimePaths) await cp(path.join(source, name), path.join(directory, name), { recursive: true });
     const worker = 'scripts/service_worker.js', gate = 'scripts/h03-startup-gate.js';
     const original = await readFile(path.join(source, worker));
     const prefix = "import './h03-startup-gate.js';\n";
-    const script = `(${installStartupGate.toString()})();\n`;
+    const script = `(${probe.toString()})(${JSON.stringify(argument) ?? ''});\n`;
     await writeFile(path.join(directory, gate), script);
     await writeFile(path.join(directory, worker), Buffer.concat([Buffer.from(prefix), original]));
     const files = [];

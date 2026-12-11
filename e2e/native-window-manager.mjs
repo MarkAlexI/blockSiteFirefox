@@ -7,6 +7,30 @@ const execute = promisify(execFile);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const noop = async () => {};
 
+function supportingWindowId(text) {
+  const id = /window id # (0x[0-9a-f]+)/i.exec(text)?.[1];
+  return id && BigInt(id) !== 0n ? BigInt(id).toString(16) : null;
+}
+
+// A root property can outlive the window manager on the same Xvfb display.
+// EWMH readiness requires the live child to point to itself.
+export async function readNativeWindowManager({ run = execute, env = process.env } = {}) {
+  const xprop = async (...args) => (await run('xprop', args, { timeout: 1000, env })).stdout;
+  const root = await xprop('-root', '_NET_SUPPORTING_WM_CHECK');
+  const id = supportingWindowId(root);
+  if (!id) return null;
+  let child;
+  try {
+    child = await xprop('-id', `0x${id}`, '_NET_SUPPORTING_WM_CHECK');
+  } catch (error) {
+    if (error.code === 1 && /\bBadWindow\b/.test(error.stderr)) return null;
+    throw error;
+  }
+  if (supportingWindowId(child) !== id) return null;
+  const supported = await xprop('-root', '_NET_SUPPORTED');
+  return /\b_NET_ACTIVE_WINDOW\b/.test(supported) ? root.trim() : null;
+}
+
 // Linux/Xvfb native windows and action panels needs normal desktop window/focus handling.
 // The runner calls this for native desktop scenarios, before launch.
 export async function startNativeWindowManager(output) {
@@ -14,11 +38,7 @@ export async function startNativeWindowManager(output) {
     return { evidence: { source: 'system desktop' }, close: noop };
   }
   if (!process.env.DISPLAY) throw new Error('Native desktop setup requires DISPLAY (use xvfb-run)');
-  const read = async () => {
-    const { stdout } = await execute('xprop', ['-root', '_NET_SUPPORTING_WM_CHECK'], { timeout: 1000 });
-    return /window id # 0x0*[1-9a-fA-F][0-9a-fA-F]*/.test(stdout) ? stdout.trim() : null;
-  };
-  const existing = await read();
+  const existing = await readNativeWindowManager();
   if (existing) return { evidence: { source: 'existing window manager', property: existing }, close: noop };
 
   await mkdir(output, { recursive: true });
@@ -48,7 +68,7 @@ export async function startNativeWindowManager(output) {
     do {
       if (spawnError) throw spawnError;
       if (finished) throw new Error(`Openbox exited during native desktop setup (${wm.exitCode}); see window-manager.log`);
-      property = await read();
+      property = await readNativeWindowManager();
       if (property) break;
       await wait(50);
     } while (Date.now() < deadline);

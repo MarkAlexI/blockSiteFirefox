@@ -113,27 +113,31 @@ function initialInstallModel(equalEventually) {
   return { harness, state, events, launch: () => harness.launch() };
 }
 
-test('initial Firefox seed boundary requires migration and the actual owned install page before closing it', async () => {
+test('initial Firefox install exposes the early interaction before migration and the owned install page', async () => {
   const url = 'moz-extension://owned-uuid/options/options.html';
   const model = initialInstallModel(async (read, expected, label, timeout) => {
     assert.equal(expected, true); assert.equal(timeout, 20_000);
     // A page alone cannot establish storage readiness.
     model.state.contexts = [{ url }];
-    assert.equal(await read(), false); assert.deepEqual(model.events, []);
+    assert.equal(await read(), false); assert.deepEqual(model.events, ['after native installation']);
     model.state.migrated = true;
     // Migration is early: neither another extension nor a child frame is the install tab.
     model.state.contexts = [{ url: 'moz-extension://other/options/options.html' },
       { url: 'about:blank', children: [{ url }] }];
     assert.equal(await read(), false);
-    assert.deepEqual(model.events, ['observe install']);
+    assert.deepEqual(model.events, ['after native installation', 'observe install']);
     assert.equal(model.harness.phase, 'extension-startup');
     model.state.contexts = [{ url }];
     assert.equal(await read(), true);
-    assert.deepEqual(model.events, ['observe install', 'observe install']);
+    assert.deepEqual(model.events, ['after native installation', 'observe install', 'observe install']);
   });
-  await model.launch();
+  await model.harness.launch({ afterFreshInstall: async () => {
+    assert.equal(model.harness.phase, 'addon-install');
+    assert.equal(model.state.reads, 0, 'The normal Popup tab and its storage polling have not started');
+    model.events.push('after native installation');
+  } });
   assert.equal(model.harness.phase, 'seed');
-  assert.deepEqual(model.events, ['observe install', 'observe install', 'close install']);
+  assert.deepEqual(model.events, ['after native installation', 'observe install', 'observe install', 'close install']);
 });
 
 test('initial Firefox migration alone fails within the original shared startup budget without reaching seed', async () => {

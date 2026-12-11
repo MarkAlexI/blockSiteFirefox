@@ -288,7 +288,8 @@ export class ExtensionHarness {
     return reply.result;
   }
 
-  async launch({ restarted = false, ports = null, timezone = this.timezone, beforeExtensionProbe = null } = {}) {
+  async launch({ restarted = false, ports = null, timezone = this.timezone,
+    afterFreshInstall = null, beforeExtensionProbe = null } = {}) {
     this.timezone = timezone;
     if (this.config.referenceContextForTabs) this.probe = null;
     this.phase = 'browser-launch';
@@ -399,6 +400,7 @@ export class ExtensionHarness {
       await this.config.beforeAddonInstall?.(this);
       const id = await this.driver.installAddon(this.xpi, this.config.installation === 'temporary');
       assert.equal(id, this.id);
+      if (!restarted) await afterFreshInstall?.();
     }
     if (beforeExtensionProbe) {
       assert.ok(restarted && this.config.installation === 'persistent', 'pre-UI observation needs a persistent restart');

@@ -59,7 +59,13 @@ if (args.includes('--list')) {
         harness.phase = 'native-keyboard-setup';
         result.nativeKeyboard = await nativeTabShortcutBackend();
       }
-      await harness.launch(); await harness.seed();
+      const afterFreshInstall = scenario.afterFreshInstall && (async () => {
+        result.bodyStarted = true;
+        harness.phase = 'fresh-install';
+        await scenario.afterFreshInstall(harness);
+      });
+      await harness.launch({ afterFreshInstall });
+      if (!afterFreshInstall) await harness.seed();
       result.bodyStarted = true; harness.phase = 'scenario';
       await scenario.run(harness);
       assert.deepEqual(harness.pageErrors, [], 'Unexpected JavaScript errors');
