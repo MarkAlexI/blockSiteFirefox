@@ -19,7 +19,7 @@ test('Firefox CI groups preserve original order, include overdue once and reject
 });
 
 test('Firefox lifecycle split retains every slow native scenario once and keeps future coverage in core', () => {
-  const lifecycle = ['32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43']
+  const lifecycle = ['32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '134']
     .toReversed().map(id => ({ id }));
   const core = [{ id: '31' }, { id: '44' }, { id: '81' }, { id: '82' }];
   const overdue = { id: '65' };

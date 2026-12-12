@@ -1,5 +1,6 @@
 import { scriptingSerializationScenarios } from './scripting-serialization-scenarios.mjs';
 import { freshInstallPopupScenarios } from './fresh-install-popup-scenarios.mjs';
+import { focusRestartScenarios } from './focus-restart-scenarios.mjs';
 import { startupGateScenarios } from './startup-gate-scenarios.mjs';
 import { dnrEmptyPeerScenarios } from './dnr-empty-peer-scenarios.mjs';
 import { discardNeighborScenarios } from './discard-neighbor-scenarios.mjs';
@@ -351,3 +352,4 @@ scenarios.push(...discardNeighborScenarios);
 
 scenarios.push(...scriptingSerializationScenarios);
 scenarios.push(...freshInstallPopupScenarios);
+scenarios.push(...focusRestartScenarios);

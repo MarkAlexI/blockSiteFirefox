@@ -32,6 +32,8 @@ test('compatibility selection retains native bodies and rejects partial or dupli
   assert.ok(!compatibilityIdsFor('esr115').includes('132'));
   assert.ok(compatibilityIdsFor('compatibility').includes('133'), 'first install Popup runs on the supported minimum');
   assert.ok(!compatibilityIdsFor('esr115').includes('133'));
+  assert.ok(compatibilityIdsFor('compatibility').includes('134'), 'manual Hardcore restart and completion run on the supported minimum');
+  assert.ok(!compatibilityIdsFor('esr115').includes('134'));
   for (const group of ['compatibility', 'esr115']) {
     const scenarios = compatibilityIdsFor(group).toReversed().map(id => ({ id }));
     assert.deepEqual(selectScenarioGroup([...scenarios, { id: '65' }], group), scenarios);
@@ -73,7 +75,7 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 28);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 29);
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {

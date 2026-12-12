@@ -126,7 +126,7 @@ distinct; new Chromium native acceptance must come from its own CI.
 
 ## Independent extension precedence scenario 127
 
-The Firefox 128 compatibility group contains 26 native bodies. Its CI step has
+The Firefox 128 compatibility group contains 29 native bodies. Its CI step has
 a ten-minute aggregate budget inside the existing fifteen-minute job budget.
 This includes real scheduled waits, main-frame DNR checks and final teardown;
 the individual scenario assertions and complete pinned-result gate are retained.
@@ -162,7 +162,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **133 = 118 core + 12 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **134 = 118 core + 13 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -211,6 +211,22 @@ setup shared by cold import/startup/browser-update, repeated active Hardcore
 Focus initialization, repair of one missing alarm and isolated alarm-read
 failure. These checks do not claim full-process restart, first-install Popup,
 complete conditional-alarm inventory or physical device sleep/wake coverage.
+
+Scenario 134 starts a two-minute manual Hardcore Focus Session through the
+packaged Popup reader UI, then restarts the full browser process twice in the
+same persistent profile. Before opening any extension view after the first
+restart, a browser-parent read checks the active original session, exact
+completion deadline, complete alarm inventory, native DNR, revisions and exact
+123417/43991 ms inactive budgets. Active restoration is mandatory: observing
+the session only after its deadline cannot pass. The scenario observes one
+genuine completion alarm at the original deadline, one statistics increment,
+Focus-only access restored and Basic protection retained. A second restart
+checks the completed state before UI and rules out another completion after
+opening readers. It neither seeds/reconciles after restart nor sends Stop,
+changes Date, reschedules alarms or extends a deadline. It runs in the Linux
+lifecycle lane and minimum-128 compatibility lane; macOS smoke is unchanged.
+This is full-process manual Focus coverage, separate from scheduled Focus25,
+cold event-page43, native toolbar133 and physical sleep/wake.
 
 
 Scenario 116 measures forty distinct custom redirects with real held HTTP
@@ -339,12 +355,12 @@ The initial native macOS jobs passed 24/24 on both architectures in run
 
 ## Firefox ESR compatibility CI
 
-The additional `compatibility` group executes 28 selected scenarios
+The additional `compatibility` group executes 29 selected scenarios
 on pinned Firefox 128.0 ESR / geckodriver 0.35.0. It checks actual browser identity,
 persistent installation and every scenario body before accepting the report.
 The `esr115` group retains seven historical controls for earlier packages only;
 the current manifest requires Firefox 128 or newer. The overall inventory is
-133; compatibility repeats those bodies on another browser.
+134; compatibility repeats those bodies on another browser.
 See [setup, observed Firefox 113 failure and evidence limits](firefox-compatibility.md).
 
 Both Linux setup paths preserve the GitHub image's cloud-local-first APT mirror
