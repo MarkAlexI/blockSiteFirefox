@@ -92,6 +92,12 @@ test('Firefox E2E proxy serves native HTTP/TLS without external forwarding', asy
     await t.test('synthetic HTTP pages are local and other HTTP origins are denied', async () => {
       assert.deepEqual(await httpRequest(proxy.port, 'http://usage.bd-e2e.test/page'),
         { status: 200, body: '<h1>Local fixture</h1>', cacheControl: 'no-store' });
+      const fqdn = 'http://serial.bd-e2e.test.:43121/a%252Fb?qa136=fixture';
+      assert.deepEqual(await httpRequest(proxy.port, fqdn),
+        { status: 200, body: '<h1>Local fixture</h1>', cacheControl: 'no-store' });
+      assert.equal(events.at(-1).url, fqdn, 'native proxy retains the dot, port and raw double encoding');
+      assert.equal((await httpRequest(proxy.port, 'http://serial.bd-e2e.test../page')).status, 502);
+      assert.equal((await httpRequest(proxy.port, 'http://serial.bd-e2e.test.evil./page')).status, 502);
       assert.equal((await httpRequest(proxy.port, 'http://blockdistraction.com/api/verifyKey')).status, 502);
       assert.equal((await httpRequest(proxy.port, 'http://example.com/')).status, 502);
       assert.equal((await httpRequest(proxy.port, 'http://evil.bd-e2e.test.example.com/')).status, 502);

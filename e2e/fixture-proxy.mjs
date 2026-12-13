@@ -110,7 +110,7 @@ export async function createFixtureProxy({ root, html, verifyUrl, expectedPayloa
   const server = createServer((request, response) => {
     let url;
     try { url = new URL(request.url); } catch { deny(response); return; }
-    if (url.protocol !== 'http:' || !url.hostname.endsWith('.bd-e2e.test') ||
+    if (url.protocol !== 'http:' || !url.hostname.replace(/\.$/, '').endsWith('.bd-e2e.test') ||
         !['GET', 'HEAD'].includes(request.method)) {
       deny(response); return;
     }

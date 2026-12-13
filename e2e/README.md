@@ -1707,3 +1707,33 @@ xvfb-run -a node runner.mjs --headed --filter=135
 
 Sources: [Firefox alarms](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/alarms)
 and [runtime.onStartup](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/onStartup).
+
+## FQDN ports and native URL serialization (136)
+
+Scenario 136 compares the packaged production compiler and JS matcher with
+actual native DNR navigation for five filters and twenty declared cases:
+domain-label boundaries, DNS trailing dots, literal paths, `%2F` and `%252F`.
+Every case first reaches real HTTP with no Basic rule. Armed rows require
+eleven blocks before HTTP and nine fresh HTTP/DOM identities. Five removal
+controls must reach HTTP again; exact inactive 123417/43991 ms budgets remain.
+
+Firefox uses its existing loopback HTTP proxy, including the reserved fixture
+namespace's trailing-dot spelling. Chromium uses a real loopback HTTP server
+and scoped DNS mappings, without route fulfillment for the test documents.
+The literal current filter contract is retained: domain-only rules cover the
+dot alias; path rules keep the dot and non-default port in the URL filter.
+No path is decoded before compilation or matching.
+
+This caught a production classifier defect: a bare `host.:port/path` looked
+like an unsupported scheme, so DNR synchronization excluded it before the
+compiler. The classifier now accepts one optional final hostname dot before
+the port. Unsupported schemes, protected domains and double-final-dot inputs
+retain their existing guards. Saved rules and filter semantics are preserved.
+
+```sh
+node runner.mjs --filter=136
+BD_E2E_GROUP=compatibility xvfb-run -a node runner.mjs --headed --filter=136
+```
+
+136 runs in core and minimum-128 compatibility (31 required bodies). Keep
+native browser results separate from the model oracle and HTTP fixture tests.

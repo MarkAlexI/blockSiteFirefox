@@ -23,7 +23,7 @@ const KNOWN_NON_WEB_PROTOCOLS = new Set([
   'ws:',
   'wss:'
 ]);
-const BARE_HOST_PORT_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?:\d{1,5}(?:[/?#]|$)/i;
+const BARE_HOST_PORT_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.?:\d{1,5}(?:[/?#]|$)/i;
 
 /**
  * Distinguishes explicit URL schemes from the extension's flexible bare
