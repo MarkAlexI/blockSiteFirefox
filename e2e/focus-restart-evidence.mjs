@@ -84,3 +84,41 @@ export function requireFocusRestartCompletion(before, completed, deliveries) {
   assert.ok(Number.isFinite(deliveries[0].at) && deliveries[0].at >= before.focusSession.focusEndTime - 1000,
     'native completion belongs to the original deadline');
 }
+
+// Inspect ordinary extension tabs without opening a view or waking the event
+// page. The beforeExtensionProbe boundary must precede the first reader.
+export function readFocusRestartViews(id) {
+  const base = WebExtensionPolicy.getByID(id)?.extension?.baseURI.spec;
+  if (!base) throw new Error('Persistent Focus extension disappeared');
+  const urls = [];
+  for (const browserWindow of Services.wm.getEnumerator('navigator:browser')) {
+    for (const browser of browserWindow.gBrowser.browsers) {
+      if (browser.currentURI.spec.startsWith(base)) urls.push(browser.currentURI.spec);
+    }
+  }
+  return urls;
+}
+
+export function requireFocusProcessCycle(before, restored, cycle) {
+  assert.equal(cycle.profile, before.profile);
+  assert.equal(restored.profile, cycle.profile);
+  assert.equal(cycle.exit.pid, before.processId);
+  assert.equal(cycle.exit.absent, true, 'owned Firefox process is absent after normal WebDriver quit');
+  assert.ok(before.at <= cycle.quitStartedAt && cycle.quitStartedAt <= cycle.exit.observedAt);
+  assert.ok(cycle.launch.restarted === true);
+  assert.equal(cycle.launch.processId, restored.processId);
+  assert.notEqual(restored.processId, before.processId, 'each restart replaces the browser process');
+  assert.ok(cycle.launch.launchedAt - cycle.exit.observedAt >= 8000, 'real fully closed browser interval');
+  assert.ok(restored.at >= cycle.launch.launchedAt);
+  assert.deepEqual(restored.extensionPages, [], 'no extension reader tab precedes native observation');
+}
+
+export function requireFocusOfflineRecovery(before, restored, cycle) {
+  requireFocusRestartState(before, before, { active: true });
+  requireFocusRestartState(before, restored, { active: false, restarted: true });
+  requireFocusProcessCycle(before, restored, cycle);
+  assert.ok(cycle.exit.observedAt < before.focusSession.focusEndTime,
+    'normal process exit precedes the original deadline');
+  assert.ok(cycle.launch.launchedAt >= before.focusSession.focusEndTime + 1000,
+    'the original deadline passes while the browser is fully closed');
+}

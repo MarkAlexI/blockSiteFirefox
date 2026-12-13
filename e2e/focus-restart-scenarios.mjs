@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import firefox from 'selenium-webdriver/firefox.js';
 import { assignment, poll, equalEventually } from './fixtures.mjs';
-import { readFocusRestartSnapshot, requireFocusRestartState, requireFocusRestartCompletion } from './focus-restart-evidence.mjs';
+import { readFocusRestartSnapshot, requireFocusRestartState, requireFocusRestartCompletion,
+  readFocusRestartViews, requireFocusOfflineRecovery, requireFocusProcessCycle } from './focus-restart-evidence.mjs';
 import { installFocusCompletionObserver, readFocusCompletionObserver, removeFocusCompletionObserver } from './upgrade-focus-completion.mjs';
 
 async function parent(e, fn) {
@@ -109,6 +110,122 @@ export const focusRestartScenarios = [{
       assert.deepEqual(preservedCredentials((await e.state()).credentials), evidence.credentialsBefore);
       evidence.secondProcessDeliveries = await parent(e, readFocusCompletionObserver);
       assert.deepEqual(evidence.secondProcessDeliveries, [], 'restart did not deliver or count a second completion');
+    } finally {
+      evidence.requests = e.events.filter(event => event.url?.includes(token));
+      if (observerInstalled) await parent(e, removeFocusCompletionObserver);
+    }
+  }
+}, {
+  id: '135', persistent: true, nativeDesktop: true,
+  title: 'Manual Hardcore Focus expires while Firefox is fully closed and is recovered once before extension UI',
+  async run(e) {
+    // Firefox 128 needs an owned live window reference after Focus cleanup.
+    // Bind the ordinary startup tab only after the passive pre-reader checks.
+    e.config.referenceContextForTabs = true;
+    const token = randomUUID(), focusHost = 'focus-offline.bd-e2e.test', basicHost = 'basic-offline.bd-e2e.test';
+    const focusUrl = phase => `http://${focusHost}/${token}/${phase}`;
+    const basicUrl = `http://${basicHost}/${token}/basic-after-recovery`;
+    const rule = (id, blockURL, assignments) => ({ id, blockURL, redirectURL: '', category: 'social', isWhitelist: false, assignments });
+    const evidence = e.result.focusOffline = { schemaVersion: 1, token,
+      scope: 'persistent normal Firefox process quit across a real deadline; passive pre-reader startup recovery; no alarm persistence assumed' };
+    const read = () => parent(e, readFocusRestartSnapshot);
+    const readBeforeUI = async () => ({ ...await read(), extensionPages: await parent(e, readFocusRestartViews) });
+    await e.seed({ rules: [
+      rule(21, 'unused-offline-budget.bd-e2e.test', [assignment(), assignment('list-1')]),
+      rule(22, focusHost, [{ ...assignment('list-1'), blockingMode: 'always', dailyLimit: null }]),
+      rule(23, basicHost, [{ ...assignment(), blockingMode: 'always', dailyLimit: null }])
+    ], rawUsage: { version: 2, usageSeconds: { '21:general': 123, '21:list-1': 43 },
+      usageRemaindersMs: { '21:general': 417, '21:list-1': 991 }, lastSample: null } });
+    const options = await e.openOptions(); await e.reconcile(options);
+    const beforeStart = await e.state();
+    assert.deepEqual(protectedIds(beforeStart), [23]);
+    evidence.credentialsBefore = preservedCredentials(beforeStart.credentials);
+    const allowed = await e.newPage(focusUrl('allowed-before-focus'));
+    assert.equal(await allowed.url(), focusUrl('allowed-before-focus'));
+    assert.equal(e.events.filter(event => event.url === focusUrl('allowed-before-focus') && event.status === 200).length, 1);
+    const popup = await e.openPopup();
+    await popup.fill('#focus-duration', '1');
+    await popup.click('#focus-hardcore-mode'); await popup.click('#start-focus-btn');
+    await equalEventually(async () => protectedIds(await e.state()), [21, 22, 23], 'manual Focus installs native DNR');
+    await e.assertBlocked(focusUrl('blocked-before-quit'), 'focus');
+    assert.equal(e.events.filter(event => event.url === focusUrl('blocked-before-quit')).length, 0);
+    await e.probe.evaluate(async token => {
+      await browser.storage.local.set({ __bdFocusRestartMarker: token });
+      await browser.storage.session.set({ __bdFocusRestartSession: token });
+    }, token);
+    evidence.before = await read();
+    requireFocusRestartState(evidence.before, evidence.before, { active: true });
+    assert.deepEqual(evidence.before.dailyRuleUsage, beforeStart.dailyRuleUsage);
+    assert.deepEqual(evidence.before.session, { __bdFocusRestartSession: token });
+    let observerInstalled = false;
+    const restart = async (before, crossDeadline, accept) => {
+      const cycle = { profile: before.profile };
+      await e.restart({
+        beforeBrowserQuit: async () => {
+          assert.equal((await e.driver.getCapabilities()).get('moz:processID'), before.processId);
+          cycle.quitStartedAt = Date.now();
+        },
+        afterBrowserQuit: async () => {
+          const absent = await poll(async () => {
+            try { process.kill(before.processId, 0); return false; }
+            catch (error) { if (error.code === 'ESRCH') return true; throw error; }
+          }, value => value === true, 'owned Firefox process fully exited after normal quit', 5000);
+          cycle.exit = { pid: before.processId, absent, observedAt: Date.now() };
+          if (crossDeadline) assert.ok(cycle.exit.observedAt < evidence.before.focusSession.focusEndTime,
+            'the deadline must not expire before the browser exits');
+          const closedMs = crossDeadline ? Math.max(8000,
+            evidence.before.focusSession.focusEndTime + 1000 - cycle.exit.observedAt) : 8000;
+          await new Promise(resolve => setTimeout(resolve, closedMs));
+        },
+        beforeExtensionProbe: async launch => {
+          cycle.launch = launch;
+          await parent(e, installFocusCompletionObserver); observerInstalled = true;
+          const state = await poll(readBeforeUI, state => {
+            evidence.lastObservation = { cycle, state };
+            try { accept(state, cycle); return true; }
+            catch (error) { evidence.lastPendingAssertion = String(error); return false; }
+          }, 'completed Focus and exact state before the first extension reader');
+          accept(state, cycle);
+          cycle.restored = state;
+          const tree = await e.command('browsingContext.getTree', { maxDepth: 0 });
+          const reference = tree.contexts.find(context => !context.url.startsWith('moz-extension:'));
+          assert.ok(reference?.context, 'a live ordinary startup tab anchors the first BiDi reader');
+          cycle.readerReference = { context: reference.context, url: reference.url };
+          e.probe = e.pageForContext(reference.context);
+        }
+      });
+      return cycle;
+    };
+    const readers = async () => {
+      const options = await e.openOptions(), popup = await e.openPopup();
+      await equalEventually(() => options.evaluate(() =>
+        getComputedStyle(document.querySelector('#focus-session-banner')).display === 'none'), true, 'Options clears expired Focus');
+      await equalEventually(() => popup.evaluate(() =>
+        getComputedStyle(document.querySelector('#focus-active-view')).display === 'none'), true, 'Popup reader clears expired Focus');
+      const state = await read();
+      requireFocusRestartState(evidence.before, state, { active: false, restarted: true });
+      assert.deepEqual(preservedCredentials((await e.state()).credentials), evidence.credentialsBefore);
+      return state;
+    };
+    try {
+      evidence.expiryCycle = await restart(evidence.before, true, (state, cycle) =>
+        requireFocusOfflineRecovery(evidence.before, state, cycle));
+      evidence.afterReaders = await readers();
+      const released = await e.newPage(focusUrl('allowed-after-recovery'));
+      assert.equal(await released.url(), focusUrl('allowed-after-recovery'));
+      assert.equal(e.events.filter(event => event.url === focusUrl('allowed-after-recovery') && event.status === 200).length, 1);
+      await e.assertBlocked(basicUrl);
+      assert.equal(e.events.filter(event => event.url === basicUrl).length, 0, 'Basic protection blocks before the origin');
+      evidence.firstProcessLateDeliveries = await parent(e, readFocusCompletionObserver);
+      assert.deepEqual(evidence.firstProcessLateDeliveries, [], 'no late completion callback after native recovery observation');
+      await parent(e, removeFocusCompletionObserver); observerInstalled = false;
+      evidence.completedCycle = await restart(evidence.afterReaders, false, (state, cycle) => {
+        requireFocusRestartState(evidence.before, state, { active: false, restarted: true });
+        requireFocusProcessCycle(evidence.afterReaders, state, cycle);
+      });
+      evidence.final = await readers();
+      evidence.secondProcessLateDeliveries = await parent(e, readFocusCompletionObserver);
+      assert.deepEqual(evidence.secondProcessLateDeliveries, [], 'another process and both readers do not replay completion');
     } finally {
       evidence.requests = e.events.filter(event => event.url?.includes(token));
       if (observerInstalled) await parent(e, removeFocusCompletionObserver);

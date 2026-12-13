@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requireFocusRestartState, requireFocusRestartCompletion } from '../e2e/focus-restart-evidence.mjs';
+import { requireFocusRestartState, requireFocusRestartCompletion,
+  requireFocusOfflineRecovery, requireFocusProcessCycle } from '../e2e/focus-restart-evidence.mjs';
 
 // Constructed reports test acceptance failures. Only a real browser scenario
 // can establish native restart, alarm delivery and functional blocking.
@@ -29,6 +30,55 @@ function receipt() {
     alarm: { name: 'end_focus_session', scheduledTime: 121000 } }];
   return { before, active, completed, deliveries };
 }
+
+function offlineReceipt() {
+  const e = receipt();
+  e.completed.at = 123000; e.completed.extensionPages = [];
+  e.cycle = { profile: e.before.profile, quitStartedAt: 1100,
+    exit: { pid: e.before.processId, absent: true, observedAt: 1500 },
+    launch: { restarted: true, processId: e.completed.processId, launchedAt: 122000 } };
+  return e;
+}
+
+test('offline Firefox recovery requires a real closed deadline interval and one persisted completion without an old alarm', () => {
+  const e = offlineReceipt();
+  requireFocusOfflineRecovery(e.before, e.completed, e.cycle);
+});
+
+for (const [name, mutate] of [
+  ['exit at the deadline', e => { e.cycle.exit.observedAt = e.before.focusSession.focusEndTime; }],
+  ['early browser launch', e => { e.cycle.launch.launchedAt = e.before.focusSession.focusEndTime + 999; }],
+  ['a living old process', e => { e.cycle.exit.absent = false; }],
+  ['a different shutdown owner', e => { e.cycle.exit.pid++; }],
+  ['a different profile', e => { e.cycle.profile = '/another'; }],
+  ['the same native PID', e => { e.completed.processId = e.before.processId; e.cycle.launch.processId = e.before.processId; }],
+  ['a mismatched launch PID', e => { e.cycle.launch.processId++; }],
+  ['a fresh installation', e => { e.cycle.launch.restarted = false; }],
+  ['exit before the quit request', e => { e.cycle.quitStartedAt = e.cycle.exit.observedAt + 1; }],
+  ['quit before the active snapshot', e => { e.cycle.quitStartedAt = e.before.at - 1; }],
+  ['a snapshot before relaunch', e => { e.completed.at = e.cycle.launch.launchedAt - 1; }],
+  ['an extension reader before observation', e => { e.completed.extensionPages.push('moz-extension://owned/index.html'); }],
+  ['the old browser session marker', e => { e.completed.session = e.before.session; }],
+  ['no saved completion', e => { e.completed.statistics.successfulFocusSessions--; }],
+  ['a repeated saved completion', e => { e.completed.statistics.successfulFocusSessions++; }],
+  ['inactive budget loss', e => { e.completed.dailyRuleUsage.usageRemaindersMs['21:general'] = 0; }],
+  ['restored Focus-only blocking', e => { e.completed.dnr = e.before.dnr; }],
+  ['a new completion alarm', e => { e.completed.alarms.push(e.before.alarms[2]); }]
+]) test('offline Firefox recovery rejects ' + name, () => {
+  const e = offlineReceipt(); mutate(e);
+  assert.throws(() => requireFocusOfflineRecovery(e.before, e.completed, e.cycle));
+});
+
+test('a second completed Firefox process has its own exit/launch receipt and no extension readers', () => {
+  const e = offlineReceipt(), after = { ...structuredClone(e.completed), processId: 33, at: 140000 };
+  const cycle = { profile: e.before.profile, quitStartedAt: 124000,
+    exit: { pid: 22, absent: true, observedAt: 125000 },
+    launch: { restarted: true, processId: 33, launchedAt: 133000 } };
+  requireFocusProcessCycle(e.completed, after, cycle);
+  requireFocusRestartState(e.before, after, { active: false, restarted: true });
+  cycle.launch.launchedAt = cycle.exit.observedAt + 7999;
+  assert.throws(() => requireFocusProcessCycle(e.completed, after, cycle));
+});
 
 test('manual Focus restart acceptance requires active restoration and one natural completion', () => {
   const e = receipt();

@@ -1671,3 +1671,39 @@ desktop dependencies used in CI. The test runs in core and Firefox 128
 compatibility. Use an instrumented development XPI, with temporary installation
 on release channels via `BD_INSTALLATION=temporary`. The test measures this
 install-time overlap on desktop.
+
+## Manual Focus expiry while Firefox is closed (135)
+
+Scenario 135 starts a real one-minute Hardcore Focus through the Popup reader,
+proves native DNR blocking and quits the owned Firefox process normally. It
+checks OS process absence, waits until the original deadline passes and
+relaunches the same persistent profile. Before any extension reader, passive
+browser-parent storage, session, alarm and DNR observations require exactly one
+saved completion and unchanged inactive budgets (123417/43991 ms). Native tab
+inspection rejects an extension reader opened before that observation.
+
+The Focus-only origin must receive HTTP again while Basic protection stays
+blocked before the origin. A second normal process replacement and both
+readers must retain the single completion, cleared Hardcore state, exact
+budgets and complete alarm inventory. Both closed intervals are at least eight
+seconds; the first includes the original deadline with a one-second margin.
+No clocks, stored deadlines or alarms are rewritten to force completion.
+
+Firefox alarms do not persist across browser sessions: recovery is accepted
+from the saved state and statistic. The reused passive completion observer is
+installed at the pre-reader boundary and rejects later replay; it does not
+claim complete activity history before Marionette attaches. In contrast,
+scenario 134 still requires its one genuine future native completion alarm.
+This is event-page restoration, separately from Chromium service-worker
+ActivityLog, suspended-process tests, crash and physical device sleep.
+
+135 belongs to Linux lifecycle and the strict minimum-128 compatibility gate
+(now 30 bodies). macOS smoke and historical ESR 115 inventory are unchanged.
+
+```sh
+node runner.mjs --filter=135
+xvfb-run -a node runner.mjs --headed --filter=135
+```
+
+Sources: [Firefox alarms](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/alarms)
+and [runtime.onStartup](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/onStartup).
