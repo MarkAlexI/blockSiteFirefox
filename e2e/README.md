@@ -1,4 +1,9 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.8**
+# Firefox Desktop E2E - BlockDistraction **5.7.9**
+
+The Firefox 128 compatibility group requires all 31 bodies. Run `49115606756`
+exhausted its former 10-minute aggregate budget after 30 successful bodies.
+The group now has 20 minutes plus separate job room for setup and reports;
+individual scenario deadlines, retries and the complete-result gate are unchanged.
 
 ## Cross-process frame request scenario 130
 
@@ -162,7 +167,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **134 = 118 core + 13 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **136 = 119 core + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -173,7 +178,7 @@ This lets the final real foreground sample finish before exhausted iframe and
 main-frame controls begin. Production accounting and permissions are unchanged;
 macOS arm64 must verify the candidate in its own CI.
 
-The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.8.
+The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.9.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
 session deadline and their Stop/completion-sound controls. Existing saved

@@ -209,7 +209,8 @@ jobs:
   compatibility:
     name: Firefox ${{ matrix.label }} compatibility
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Reserve browser setup and report upload outside the complete native group.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -278,10 +279,11 @@ jobs:
               env.write(f'BD_EXTENSION_PATH={target}\n')
           PY
       - name: Run native compatibility scenarios
-        # The complete group now has 24 bodies, including real scheduled waits
-        # and main-frame DNR checks. Keep room for their aggregate and teardown;
-        # individual assertions and the complete-result gate stay unchanged.
-        timeout-minutes: 10
+        # Run 49115606756 exhausted 10 minutes after 30 successful bodies.
+        # All 31 selected bodies include real alarms and full process restarts.
+        # Only the aggregate budget changes; per-scenario deadlines, retries
+        # and the complete-result gate remain unchanged.
+        timeout-minutes: 20
         working-directory: e2e
         run: xvfb-run -a npm run test:headed
       - name: Require the pinned browser and all selected scenario bodies
