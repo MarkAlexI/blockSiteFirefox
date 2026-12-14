@@ -354,3 +354,4 @@ scenarios.push(...scriptingSerializationScenarios);
 scenarios.push(...freshInstallPopupScenarios);
 scenarios.push(...focusRestartScenarios);
 scenarios.push(...(await import('./url-serialization-scenarios.mjs')).urlSerializationScenarios);
+scenarios.push(...(await import('./url-canonicalization-scenarios.mjs')).urlCanonicalizationScenarios);

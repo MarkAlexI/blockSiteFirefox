@@ -37,7 +37,9 @@ test('compatibility selection retains native bodies and rejects partial or dupli
   assert.ok(compatibilityIdsFor('compatibility').includes('135'), 'Focus expiry while fully closed runs on the supported minimum');
   assert.ok(!compatibilityIdsFor('esr115').includes('135'));
   assert.ok(compatibilityIdsFor('compatibility').includes('136'), 'native FQDN and encoding boundaries run on the supported minimum');
+  assert.ok(compatibilityIdsFor('compatibility').includes('137'), 'native IDN and dot-segment boundaries run on the supported minimum');
   assert.ok(!compatibilityIdsFor('esr115').includes('136'));
+  assert.ok(!compatibilityIdsFor('esr115').includes('137'));
   for (const group of ['compatibility', 'esr115']) {
     const scenarios = compatibilityIdsFor(group).toReversed().map(id => ({ id }));
     assert.deepEqual(selectScenarioGroup([...scenarios, { id: '65' }], group), scenarios);
@@ -79,7 +81,7 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 31);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 32);
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {
