@@ -1,5 +1,17 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.9**
 
+## Native special URL encoding scenario 138
+
+Four differential phases compare literal/encoded pipe and plus, separators and
+double encoding. All navigation attempts execute independently of the model.
+The production predicate and compiled selector receive the browser's captured
+tabs.url representation; original typed input is diagnostic only. Each phase
+also has an independent Basic positive control, unrelated-path negative control
+and two real API deletion controls. Across four phases: 80 attempts; native
+block/HTTP counts are observed per browser. Exact inactive budgets and the
+unrelated rule persist. Uses the existing reserved HTTP fixture, without route
+fulfillment. The caret before the port retains advanced DNR syntax explicitly.
+
 ## Native URL canonicalization scenario 137
 
 Four phases exercise Unicode and punycode targets, literal and percent-encoded
@@ -13,7 +25,7 @@ budgets 123417/43991 ms, lastSample=null and the unrelated saved rule persist.
 Chrome uses real loopback HTTP behind DNS mappings; Firefox uses its native
 loopback HTTP proxy. Neither transport fulfills these document requests.
 
-The Firefox 128 compatibility group requires all 32 bodies. Run `49115606756`
+The Firefox 128 compatibility group requires all 33 bodies. Run `49115606756`
 exhausted its former 10-minute aggregate budget after 30 successful bodies.
 The group now has 20 minutes plus separate job room for setup and reports;
 individual scenario deadlines, retries and the complete-result gate are unchanged.
@@ -180,7 +192,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **137 = 120 core + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **138 = 121 core + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
