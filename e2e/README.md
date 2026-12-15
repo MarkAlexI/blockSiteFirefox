@@ -1,5 +1,18 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.9**
 
+## Native URL boundary scenario 139
+
+Scenario 139 carries its unique visit marker in the path, preserving absent
+queries, explicit empty `?`/`#`, and fragments. Four phases cover final `^`,
+`^|`, a caret separator between path parts, and literal `%5E` versus `%255E`.
+Every run performs 100 unconditional native visits: 46 unarmed preflights,
+46 armed visits, and 8 rule-removal controls. The production predicate and
+compiled selector consume captured `tabs.url`; independent positive/negative
+controls, zero-length end matches, fresh HTTP/DOM UUIDs and exact inactive
+budgets are required. Chromium uses real loopback HTTP and Firefox uses its
+real HTTP proxy; document requests are never fulfilled by a Playwright route.
+
+
 ## Native special URL encoding scenario 138
 
 Four differential phases compare literal/encoded pipe and plus, separators and
@@ -25,7 +38,7 @@ budgets 123417/43991 ms, lastSample=null and the unrelated saved rule persist.
 Chrome uses real loopback HTTP behind DNS mappings; Firefox uses its native
 loopback HTTP proxy. Neither transport fulfills these document requests.
 
-The Firefox 128 compatibility group requires all 33 bodies. Run `49115606756`
+The Firefox 128 compatibility group requires all 34 bodies. Run `49115606756`
 exhausted its former 10-minute aggregate budget after 30 successful bodies.
 The group now has 20 minutes plus separate job room for setup and reports;
 individual scenario deadlines, retries and the complete-result gate are unchanged.
@@ -192,7 +205,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **138 = 121 core + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **139 = 122 core + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
