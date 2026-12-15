@@ -1,5 +1,17 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.9**
 
+## Native numeric IPv4 scenario 140
+
+Seven rule spellings and ten URL spellings cover compact, integer, hexadecimal,
+octal, percent-encoded and dotted IPv4 hosts. Every run performs 196 visits:
+91 unarmed preflights, 91 armed visits, and 14 rule-removal controls. Require
+77 blocks before HTTP and 119 fresh HTTP/DOM identities. Numeric requests use
+a real loopback server in both engines; only the two Firefox .test controls
+use its existing offline proxy. Production matchers consume captured tabs.url.
+Canonical aliases must reject duplicate rules, independent Basic controls and
+deceptive-host/path controls must agree, and exact inactive budgets remain
+123417/43991 ms. No shared launcher or fixture preferences change.
+
 ## Native URL boundary scenario 139
 
 Scenario 139 carries its unique visit marker in the path, preserving absent
@@ -38,7 +50,7 @@ budgets 123417/43991 ms, lastSample=null and the unrelated saved rule persist.
 Chrome uses real loopback HTTP behind DNS mappings; Firefox uses its native
 loopback HTTP proxy. Neither transport fulfills these document requests.
 
-The Firefox 128 compatibility group requires all 34 bodies. Run `49115606756`
+The Firefox 128 compatibility group requires all 35 bodies. Run `49115606756`
 exhausted its former 10-minute aggregate budget after 30 successful bodies.
 The group now has 20 minutes plus separate job room for setup and reports;
 individual scenario deadlines, retries and the complete-result gate are unchanged.
@@ -205,7 +217,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **139 = 122 core + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **140 = 123 core + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,

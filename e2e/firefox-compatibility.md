@@ -1,4 +1,12 @@
-# Firefox Desktop compatibility - 5.7.6, 2026-11-30
+# Firefox Desktop compatibility - 5.7.9, 2026-12-15
+
+The current Firefox 128 group selects 35 native bodies. Scenario 140 adds
+numeric IPv4 target aliases, ten browser URL spellings, strict early blocking,
+duplicate rejection, removal controls and exact inactive budgets. Full-group
+acceptance still requires the original complete-result gate; a filtered local
+140 run does not replace the other 34 bodies or establish Android support.
+
+## Historical 5.7.6 baseline, 2026-11-30
 
 The 5.7.6 manifest minimum is **128.0** on both Desktop and Android.
 The shared minimum also avoids AMO's `permissions.request` Android warning,
@@ -8,8 +16,8 @@ ESR 115.31 is no longer supported by the current package.
 The current compatibility job exercises Firefox 128.0 ESR on Linux. Historical
 ESR 115.31 observations below apply only to the earlier compatible packages.
 The 5.6.0 Android audit established a manifest-parser failure on 120 and loading
-on 128; full Android 128 functional acceptance remains separate. The current
-Desktop group selects 21 scenarios from `scenario-groups.mjs`; the 5.7.6
+on 128; full Android 128 functional acceptance remains separate. The
+Desktop group at that baseline selected 21 scenarios from `scenario-groups.mjs`; the 5.7.6
 candidate requires its own CI run.
 
 ## Observed installation boundary

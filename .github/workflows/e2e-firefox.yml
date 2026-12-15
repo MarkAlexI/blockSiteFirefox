@@ -280,7 +280,7 @@ jobs:
           PY
       - name: Run native compatibility scenarios
         # Run 49115606756 exhausted 10 minutes after 30 successful bodies.
-        # All 34 selected bodies include real alarms and full process restarts.
+        # All 35 selected bodies include real alarms and full process restarts.
         # Only the aggregate budget changes; per-scenario deadlines, retries
         # and the complete-result gate remain unchanged.
         timeout-minutes: 20
