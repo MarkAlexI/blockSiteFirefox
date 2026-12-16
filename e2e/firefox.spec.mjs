@@ -358,3 +358,4 @@ scenarios.push(...(await import('./url-canonicalization-scenarios.mjs')).urlCano
 scenarios.push(...(await import('./url-special-encoding-scenarios.mjs')).urlSpecialEncodingScenarios);
 scenarios.push(...(await import('./url-boundary-scenarios.mjs')).urlBoundaryScenarios);
 scenarios.push(...(await import('./url-ipv4-scenarios.mjs')).urlIpv4Scenarios);
+scenarios.push(...(await import('./url-ipv6-scenarios.mjs')).urlIpv6Scenarios);
