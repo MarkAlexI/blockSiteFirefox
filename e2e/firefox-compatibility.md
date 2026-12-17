@@ -1,6 +1,6 @@
 # Firefox Desktop compatibility - 5.7.9, 2026-12-17
 
-The current Firefox 128 group selects 37 native bodies. Scenario 140 adds
+The current Firefox 128 group selects 38 native bodies. Scenario 140 adds
 numeric IPv4 target aliases, ten browser URL spellings, strict early blocking,
 duplicate rejection, removal controls and exact inactive budgets. Full-group
 acceptance still requires the original complete-result gate; a filtered local
@@ -11,7 +11,11 @@ acceptance to the complete-result gate.
 
 Scenario 142 adds actual-host enforcement for URL userinfo, including deceptive
 username text, repeated @ signs and canonical rule duplicates. Its filtered local
-result does not replace the complete 37-body acceptance gate.
+result does not replace the complete group acceptance gate.
+
+Scenario 143 adds native raw and encoded backslash URL scope, canonical aliases
+and exact budgets. Its filtered local result does not replace the complete
+38-body Firefox 128 acceptance gate.
 
 ## Historical 5.7.6 baseline, 2026-11-30
 

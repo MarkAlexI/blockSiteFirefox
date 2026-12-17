@@ -362,3 +362,6 @@ scenarios.push(...(await import('./url-ipv6-scenarios.mjs')).urlIpv6Scenarios);
 
 import { urlAuthorityScenarios } from './url-authority-scenarios.mjs';
 scenarios.push(...urlAuthorityScenarios);
+
+import { urlBackslashScenarios } from './url-backslash-scenarios.mjs';
+scenarios.push(...urlBackslashScenarios);
