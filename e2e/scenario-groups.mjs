@@ -17,8 +17,26 @@ const lifecycleScenarioIds = new Set([
   '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '134', '135'
 ]);
 
+// Keep native URL normalization and rule-scope coverage in its own required
+// lane. The former 127-body core exhausted its aggregate CI budget after PASS.
+export const urlScenarioIds = Object.freeze([
+  '76', '77', '78', '79', '80', '81', '82', '83', '84', '85', '86', '87',
+  '88', '89', '90', '91', '103', '104', '136', '137', '138', '139', '140',
+  '141', '142', '143', '144'
+]);
+const urlIds = new Set(urlScenarioIds);
+
 export function selectScenarioGroup(scenarios, group = 'all') {
-  if (!['all', 'core', 'lifecycle', 'overdue', 'upgrade', 'macos-smoke', 'compatibility', 'esr115'].includes(group)) throw new Error(`Unknown BD_E2E_GROUP: ${group}`);
+  if (!['all', 'core', 'urls', 'lifecycle', 'overdue', 'upgrade', 'macos-smoke', 'compatibility', 'esr115'].includes(group)) throw new Error(`Unknown BD_E2E_GROUP: ${group}`);
+  if (group === 'urls') {
+    const selected = scenarios.filter(scenario => urlIds.has(scenario.id));
+    const ids = selected.map(scenario => scenario.id);
+    if (ids.length !== urlScenarioIds.length || new Set(ids).size !== ids.length ||
+        urlScenarioIds.some(id => !ids.includes(id)) || selected.some(scenario => scenario.upgrade === true)) {
+      throw new Error('Incomplete, duplicate or misclassified Firefox URL scenarios');
+    }
+    return selected;
+  }
   if (group === 'compatibility' || group === 'esr115') {
     const expected = compatibilityIdsFor(group);
     const selected = scenarios.filter(scenario => expected.includes(scenario.id));
@@ -42,6 +60,7 @@ export function selectScenarioGroup(scenarios, group = 'all') {
     if (group === 'all') return true;
     if (scenario.id === '67' || scenario.upgrade === true) return group === 'upgrade';
     if (scenario.id === '65') return group === 'overdue';
+    if (urlIds.has(scenario.id)) return false;
     return group === (lifecycleScenarioIds.has(scenario.id) ? 'lifecycle' : 'core');
   });
 }

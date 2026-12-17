@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, lifecycle, overdue, upgrade]
+        group: [core, urls, lifecycle, overdue, upgrade]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -52,7 +52,7 @@ jobs:
           apt-config "${apt_options[@]}" dump Acquire::Retries Acquire::http::Timeout Acquire::https::Timeout Acquire::Languages APT::Update::Error-Mode
           sudo apt-get "${apt_options[@]}" update
           sudo apt-get "${apt_options[@]}" install --no-install-recommends -y libgtk-3-0 libdbus-glib-1-2 libasound2t64 libxt6t64 libnss3 libgbm1 xvfb xauth openssl openbox x11-utils xdotool
-          if [ "$BD_E2E_GROUP" = core ] || [ "$BD_E2E_GROUP" = upgrade ]; then
+          if [ "$BD_E2E_GROUP" = core ] || [ "$BD_E2E_GROUP" = urls ] || [ "$BD_E2E_GROUP" = upgrade ]; then
             sudo apt-get "${apt_options[@]}" install --no-install-recommends -y pulseaudio
           fi
           mkdir -p "$RUNNER_TEMP/bd-firefox"
@@ -68,7 +68,7 @@ jobs:
           echo "BD_FIREFOX_BINARY=$RUNNER_TEMP/bd-firefox/firefox/firefox" >> "$GITHUB_ENV"
           echo "BD_GECKODRIVER=$RUNNER_TEMP/bd-firefox/geckodriver" >> "$GITHUB_ENV"
       - name: Prepare native audio output
-        if: matrix.group == 'core' || matrix.group == 'upgrade'
+        if: matrix.group == 'core' || matrix.group == 'urls' || matrix.group == 'upgrade'
         timeout-minutes: 2
         run: bash e2e/start-audio.sh
       - name: Build and unpack the AMO runtime package
