@@ -365,3 +365,6 @@ scenarios.push(...urlAuthorityScenarios);
 
 import { urlBackslashScenarios } from './url-backslash-scenarios.mjs';
 scenarios.push(...urlBackslashScenarios);
+
+import { urlControlsScenarios } from './url-controls-scenarios.mjs';
+scenarios.push(...urlControlsScenarios);

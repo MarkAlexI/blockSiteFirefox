@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.10] - 2026-12-17
+
+- Improve matching for website rules pasted with tabs or line breaks in the address.
+
 ## [5.7.9] - 2026-12-13
 
 ### Fixed

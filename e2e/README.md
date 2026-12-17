@@ -1,4 +1,16 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.9**
+# Firefox Desktop E2E - BlockDistraction **5.7.10**
+
+## Native control-character URL scenario 144
+
+Four rule spellings and eighteen URL cases distinguish literal TAB/LF/CR stripping
+from encoded %09/%0A/%0D paths, including controls inside the HTTP scheme,
+double encoding, hostname TAB, URL padding and query
+controls. Require 152 native visits, 18 blocks before HTTP, 134 fresh HTTP/DOM
+identities and four rejected canonical aliases. Expected serialization is explicit
+corpus data; production matchers consume captured native tabs.url with only the
+unique marker replaced. Inactive Daily Limit budgets and remainders stay exact.
+The existing offline Firefox proxy and Chromium loopback DNS mapping are retained;
+Playwright document route fulfillment is not used.
 
 ## Native backslash URL scenario 143
 
@@ -85,7 +97,7 @@ budgets 123417/43991 ms, lastSample=null and the unrelated saved rule persist.
 Chrome uses real loopback HTTP behind DNS mappings; Firefox uses its native
 loopback HTTP proxy. Neither transport fulfills these document requests.
 
-The Firefox 128 compatibility group requires all 38 bodies. Run `49115606756`
+The Firefox 128 compatibility group requires all 39 bodies. Run `49115606756`
 exhausted its former 10-minute aggregate budget after 30 successful bodies.
 The group now has 20 minutes plus separate job room for setup and reports;
 individual scenario deadlines, retries and the complete-result gate are unchanged.
@@ -252,7 +264,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **143 = 126 core + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **144 = 127 core + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
@@ -263,7 +275,7 @@ This lets the final real foreground sample finish before exhausted iframe and
 main-frame controls begin. Production accounting and permissions are unchanged;
 macOS arm64 must verify the candidate in its own CI.
 
-The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.9.
+The upgrade group retains 5.4.14 and targets actual 5.6.9 → 5.7.10.
 The recent source is release commit `91031a020ee4ef166fd86dcf07115670a8475b42`.
 Both cases retain saved budgets, fresh Options readiness, the original Focus
 session deadline and their Stop/completion-sound controls. Existing saved
