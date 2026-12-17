@@ -368,3 +368,6 @@ scenarios.push(...urlBackslashScenarios);
 
 import { urlControlsScenarios } from './url-controls-scenarios.mjs';
 scenarios.push(...urlControlsScenarios);
+
+import { urlPaddingScenarios } from './url-padding-scenarios.mjs';
+scenarios.push(...urlPaddingScenarios);

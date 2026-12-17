@@ -1,6 +1,10 @@
-# Firefox Desktop compatibility - 5.7.10, 2026-12-17
+# Firefox Desktop compatibility - 5.7.11, 2026-12-17
 
-The current Firefox 128 group selects 39 native bodies. Scenario 140 adds
+Scenario 145 adds native C0/space edge padding, distinct internal/encoded controls,
+canonical duplicate rejection and padding-only validation. The current 40-body
+acceptance gate includes it without changing deadlines or the historical ESR 115 set.
+
+The current Firefox 128 group selects 40 native bodies. Scenario 140 adds
 numeric IPv4 target aliases, ten browser URL spellings, strict early blocking,
 duplicate rejection, removal controls and exact inactive budgets. Full-group
 acceptance still requires the original complete-result gate; a filtered local
@@ -19,7 +23,7 @@ complete Firefox 128 acceptance gate.
 
 Scenario 144 adds native URL control-character stripping, encoded control scope,
 canonical aliases and exact budgets. Its filtered run does not replace the full
-39-body Firefox 128 acceptance gate.
+40-body Firefox 128 acceptance gate.
 
 ## Historical 5.7.6 baseline, 2026-11-30
 
@@ -173,7 +177,7 @@ permits that browser. Point `BD_FIREFOX_BINARY` to that ESR binary, keep
 geckodriver 0.35.0, and use `BD_E2E_GROUP=esr115` for both the run and verifier.
 
 The workflow downloads pinned official archives, checks browser and driver SHA-256 hashes,
-builds and unpacks the tracked AMO package, runs all 15 selected scenarios and
+builds and unpacks the tracked AMO package, runs all 40 selected scenarios and
 verifies `results.json`. The final `e2e` job requires the Firefox 128 compatibility job alongside all
 existing Linux groups and both macOS architectures. A new GitHub run is still
 required after committing the patch.

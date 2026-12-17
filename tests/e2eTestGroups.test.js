@@ -12,6 +12,7 @@ import { urlIpv6Scenarios } from '../e2e/url-ipv6-scenarios.mjs';
 import { urlAuthorityScenarios } from '../e2e/url-authority-scenarios.mjs';
 import { urlBackslashScenarios } from '../e2e/url-backslash-scenarios.mjs';
 import { urlControlsScenarios } from '../e2e/url-controls-scenarios.mjs';
+import { urlPaddingScenarios } from '../e2e/url-padding-scenarios.mjs';
 
 test('Firefox CI groups preserve original order, include overdue once and reject unknown groups', async () => {
   const scenarios = [{ id: '01' }, { id: '64' }, { id: '65' }, { id: '67' }, { id: '67-5.5.11', upgrade: true }];
@@ -52,8 +53,8 @@ test('Firefox lifecycle split retains every slow native scenario once and keeps 
 test('URL lane exactly covers the production-browser URL corpus and rejects partial or duplicate acceptance', () => {
   const corpus = [...urlSafetyScenarios, ...urlSerializationScenarios, ...urlCanonicalizationScenarios,
     ...urlSpecialEncodingScenarios, ...urlBoundaryScenarios, ...urlIpv4Scenarios, ...urlIpv6Scenarios,
-    ...urlAuthorityScenarios, ...urlBackslashScenarios, ...urlControlsScenarios];
-  assert.equal(corpus.length, 27);
+    ...urlAuthorityScenarios, ...urlBackslashScenarios, ...urlControlsScenarios, ...urlPaddingScenarios];
+  assert.equal(corpus.length, 28);
   assert.deepEqual(new Set(corpus.map(scenario => scenario.id)), new Set(urlScenarioIds));
   assert.deepEqual(selectScenarioGroup(corpus, 'urls'), corpus);
   assert.deepEqual(selectScenarioGroup(corpus, 'core'), []);

@@ -1,15 +1,27 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.10**
+# Firefox Desktop E2E - BlockDistraction **5.7.11**
+
+## Native C0 URL padding scenario 145
+
+Five rule spellings and sixteen URL cases separate ignored C0 padding from
+encoded controls inside paths, double encoding, DEL, foreign hosts and queries.
+Require 170 native visits, 30 blocks before HTTP, 140 fresh HTTP/DOM identities,
+five rejected canonical aliases and an unchanged inactive Daily Limit budget.
+Padding-only input must be rejected without installing a filter. Trailing DEL
+remains encoded; the existing substring rule for `left` still matches `left%7F`.
+The native tabs.url projection and independent positive/negative controls remain
+mandatory. This extends the existing real HTTP fixture, without document routes.
 
 ## Required core and URL CI lanes
 
-Run 50028593050 completed all 127 core bodies successfully, then the scenario
-step reached its 25-minute aggregate limit. The required Linux matrix now keeps
-100 core bodies and 27 URL bodies in separate jobs, alongside lifecycle, overdue
-and upgrade. Run `BD_E2E_GROUP=urls node runner.mjs --headed` for the full URL lane.
-The default all suite, pinned Firefox 128 (39), macOS (24), individual assertions,
-retry policy, 25-minute step and 40-minute job budgets remain unchanged. The
-aggregate still requires the entire scenarios matrix, both macOS jobs and Firefox
-128. No successful partial group is accepted when a URL body is missing.
+Run 50028593050 completed all 127 former core bodies, then reached its
+25-minute aggregate limit. The split matrix passed in run 50041869477.
+The current matrix contains 100 core and 28 URL bodies in separate required jobs,
+alongside lifecycle, overdue and upgrade. Run
+`BD_E2E_GROUP=urls node runner.mjs --headed` for the URL lane.
+The default all suite contains 145 bodies, Firefox 128 requires 40 and each macOS
+architecture still requires 24. Individual assertions, retry policy, 25-minute
+step and 40-minute job budgets remain unchanged. The aggregate requires every
+matrix job, both macOS jobs and Firefox 128. Missing URL bodies fail acceptance.
 
 ## Native control-character URL scenario 144
 
@@ -275,7 +287,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **144 = 100 core + 27 urls + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **145 = 100 core + 28 urls + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,
