@@ -1,5 +1,29 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.11**
 
+## Native close behavior (146, 147)
+
+Scenario 146 drives the production Rule Packs/schedule dialogs, a test-only
+native popover, trusted Escape and exact focus return. Where the browser exposes
+CloseWatcher, it also creates two test-only custom closers before the first
+user input in a new document: one Escape closes that group. Earlier interaction
+can leave extra activation allowance, so a reused document is not this control. On
+Firefox 128 the API diagnostic is explicitly unsupported; native dialog behavior
+still has to pass. A real WebCrypto result is held after completion, cancelled,
+then released after a new password prompt has a fresh draft. The old result must
+not authorize deletion, erase that draft or close the new prompt. Removing the
+opener separately requires focus to return to Add rule.
+
+Scenario 147 uses a genuine action Popup and XTEST pointer, typing and Escape.
+It requires one native view, trusted Delete clicks, unchanged rules/password
+state, and an empty prompt on reopen. It reports modal-only and whole-surface
+browser dismissal separately: a destroyed Popup cannot claim in-document focus
+restoration. These are Linux headed desktop tests, not Android Back tests.
+
+Run Firefox with `node runner.mjs --headed --filter=146` and `--filter=147`.
+Chromium uses `close-behavior.spec.mjs` in the existing required core group.
+Firefox 128 also requires both bodies. Existing deadlines/retries remain intact.
+No CloseWatcher handler or popover is added to the shipped extension.
+
 ## Native C0 URL padding scenario 145
 
 Five rule spellings and sixteen URL cases separate ignored C0 padding from
@@ -15,10 +39,10 @@ mandatory. This extends the existing real HTTP fixture, without document routes.
 
 Run 50028593050 completed all 127 former core bodies, then reached its
 25-minute aggregate limit. The split matrix passed in run 50041869477.
-The current matrix contains 100 core and 28 URL bodies in separate required jobs,
+The current matrix contains 102 core and 28 URL bodies in separate required jobs,
 alongside lifecycle, overdue and upgrade. Run
 `BD_E2E_GROUP=urls node runner.mjs --headed` for the URL lane.
-The default all suite contains 145 bodies, Firefox 128 requires 40 and each macOS
+The default all suite contains 147 bodies, Firefox 128 requires 42 and each macOS
 architecture still requires 24. Individual assertions, retry policy, 25-minute
 step and 40-minute job budgets remain unchanged. The aggregate requires every
 matrix job, both macOS jobs and Firefox 128. Missing URL bodies fail acceptance.
@@ -287,7 +311,7 @@ Firefox DNR startup-cache issue 2006233 need separate tests.
 
 Scenario 90 checks production Whitelist validation, canonical duplicate rejection,
 unrelated query text, native blocking and unchanged Focus path/port scope.
-Inventory is **145 = 100 core + 28 urls + 14 lifecycle + 1 overdue + 2 upgrade**;
+Inventory is **147 = 102 core + 28 urls + 14 lifecycle + 1 overdue + 2 upgrade**;
 macOS smoke remains 24 per architecture.
 
 Scenario 46 freezes its spent budget after native tab removal, DNR enforcement,

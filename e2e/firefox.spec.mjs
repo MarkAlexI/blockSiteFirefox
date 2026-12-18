@@ -371,3 +371,6 @@ scenarios.push(...urlControlsScenarios);
 
 import { urlPaddingScenarios } from './url-padding-scenarios.mjs';
 scenarios.push(...urlPaddingScenarios);
+
+import { closeBehaviorScenarios } from './close-behavior-scenarios.mjs';
+scenarios.push(...closeBehaviorScenarios);
