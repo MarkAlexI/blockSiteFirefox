@@ -56,7 +56,7 @@ test('compatibility selection retains native bodies and rejects partial or dupli
   assert.ok(!compatibilityIdsFor('esr115').includes('144'));
   assert.ok(compatibilityIdsFor('compatibility').includes('145'), 'native C0 padding runs on the supported minimum');
   assert.ok(!compatibilityIdsFor('esr115').includes('145'));
-  for (const id of ['146', '147']) {
+  for (const id of ['146', '147', '148']) {
     assert.ok(compatibilityIdsFor('compatibility').includes(id), 'native close behavior stays required on Firefox 128');
     assert.ok(!compatibilityIdsFor('esr115').includes(id));
   }
@@ -101,7 +101,7 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 42);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 43);
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {

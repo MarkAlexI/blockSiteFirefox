@@ -1,5 +1,25 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.11**
 
+## Native password recovery (148)
+
+The real UI creates the old password and performs license-key recovery. A test
+probe holds the native reset call before commit, then holds only its real
+successful acknowledgement. Escape and duplicate Enter cannot close/replay that
+write. A second Options document still requires the old password before commit
+and can cancel independently. The real success alert/reload then clears the old
+document; a newly created password rejects the old password in the other Options
+and authorizes exactly one explicit deletion. Native storage and WebCrypto
+results are never fabricated. The probe is restricted to the owned test profile.
+
+Firefox 128 reports the real recovery alert without an automatic BiDi handler;
+the scenario accepts that observed alert through native WebDriver. A later
+Firefox's advertised automatic handler remains responsible for its alert.
+No page-level alert replacement or invented reload is used.
+
+The shared evidence gate has negative controls; model tests do not establish
+native behavior. Scenario 148 remains required in core and Firefox 128 (43 bodies).
+This is desktop coverage; Android Back remains a separate manual check.
+
 ## Native close behavior (146, 147)
 
 Scenario 146 drives the production Rule Packs/schedule dialogs, a test-only

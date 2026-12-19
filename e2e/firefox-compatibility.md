@@ -1,3 +1,8 @@
+Scenario 148 adds a real password recovery write, held before native commit and
+after native completion but before acknowledgement delivery, with trusted Escape/Enter, independent Options,
+a native alert/reload and new-password authorization. Both supported Firefox
+versions must execute its body; no simulated write counts as acceptance.
+
 # Firefox Desktop compatibility - 5.7.11, 2026-12-17
 
 Scenarios 146/147 add close/focus and real toolbar-Popup cancellation acceptance
@@ -5,10 +10,10 @@ on the supported minimum, including its absent public CloseWatcher API. Desktop
 Escape success does not establish Android system Back behavior.
 
 Scenario 145 adds native C0/space edge padding, distinct internal/encoded controls,
-canonical duplicate rejection and padding-only validation. The current 42-body
+canonical duplicate rejection and padding-only validation. The current 43-body
 acceptance gate includes it without changing deadlines or the historical ESR 115 set.
 
-The current Firefox 128 group selects 42 native bodies. Scenario 140 adds
+The current Firefox 128 group selects 43 native bodies. Scenario 140 adds
 numeric IPv4 target aliases, ten browser URL spellings, strict early blocking,
 duplicate rejection, removal controls and exact inactive budgets. Full-group
 acceptance still requires the original complete-result gate; a filtered local
@@ -27,7 +32,7 @@ complete Firefox 128 acceptance gate.
 
 Scenario 144 adds native URL control-character stripping, encoded control scope,
 canonical aliases and exact budgets. Its filtered run does not replace the full
-42-body Firefox 128 acceptance gate.
+43-body Firefox 128 acceptance gate.
 
 ## Historical 5.7.6 baseline, 2026-11-30
 
@@ -181,7 +186,7 @@ permits that browser. Point `BD_FIREFOX_BINARY` to that ESR binary, keep
 geckodriver 0.35.0, and use `BD_E2E_GROUP=esr115` for both the run and verifier.
 
 The workflow downloads pinned official archives, checks browser and driver SHA-256 hashes,
-builds and unpacks the tracked AMO package, runs all 42 selected scenarios and
+builds and unpacks the tracked AMO package, runs all 43 selected scenarios and
 verifies `results.json`. The final `e2e` job requires the Firefox 128 compatibility job alongside all
 existing Linux groups and both macOS architectures. A new GitHub run is still
 required after committing the patch.

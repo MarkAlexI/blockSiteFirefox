@@ -374,3 +374,6 @@ scenarios.push(...urlPaddingScenarios);
 
 import { closeBehaviorScenarios } from './close-behavior-scenarios.mjs';
 scenarios.push(...closeBehaviorScenarios);
+
+import { passwordRecoveryScenarios } from './password-recovery-scenarios.mjs';
+scenarios.push(...passwordRecoveryScenarios);
