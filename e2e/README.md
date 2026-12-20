@@ -1,5 +1,27 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.11**
 
+## Native backup-file recovery (150)
+
+The real file input selects one path three times: oversized, malformed JSON,
+then a corrected UTF-8 backup with a BOM and a Unicode profile name. An oversized
+file must reject before File.text; the native malformed read completes before a
+test-only gate holds its result. A trusted conflicting Clear All activation must
+not prompt or mutate. Every rejected phase preserves rules, profiles, settings
+and exact inactive Daily Limit milliseconds, announces the localized error and
+releases the input and action lock. The corrected same-name selection needs one
+real native confirmation, one production replaceAll, two refreshed Options,
+cleared old usage, the Unicode profile and a native blocked navigation.
+
+No file contents, native read results, confirmation or successful write are
+fabricated. Firefox 128 accepts only its observed unmanaged confirm through
+WebDriver; later Firefox's advertised automatic handler is not raced.
+The evidence gate has independent negative controls; unit models are not native
+browser acceptance. The current inventories are Chromium 130 core / 149 overall,
+Firefox 105 core / 150 overall, including 45 required Firefox 128 bodies.
+No retry, timeout, release file or historical/macOS smoke selection changes.
+Android file pickers remain separate coverage.
+
+
 ## Recovery storage failure (149)
 
 The owned browser profile injects a rejected reset write before calling the native storage API. This is fault injection, not a reproduced native quota failure. Real UI and trusted Enter/Escape must keep the original protection and rule intact, announce the localized save error, unlock controls after rejection, and allow cancellation. Another Options still requires the original password; only its later explicit authenticated deletion may remove the rule. Cancellation restores the same opener if it survives, or exactly Add rule if another Options refresh removed it. No hash or password-verification result is fabricated.

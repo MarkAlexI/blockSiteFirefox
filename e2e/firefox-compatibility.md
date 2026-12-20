@@ -1,4 +1,10 @@
-Scenario 149 adds controlled storage-write rejection through the production password-recovery UI. Protection, rule preservation, localized error, restored Cancel/Escape and another Options' password gate remain mandatory. Fault injection does not establish a native quota error or Android Back behavior. The pinned group now requires 44 actual bodies.
+Scenario 150 requires real backup-file selection, early oversized rejection,
+malformed-file rollback, lock release and one same-filename successful retry with
+native confirmation, Unicode profiles, both Options and real blocking. The
+pinned Firefox 128 group now requires 45 executed bodies; a filtered local 150
+pass is not full-group acceptance. Android file pickers remain untested.
+
+Scenario 149 adds controlled storage-write rejection through the production password-recovery UI. Protection, rule preservation, localized error, restored Cancel/Escape and another Options' password gate remain mandatory. Fault injection does not establish a native quota error or Android Back behavior. The pinned group now requires 45 actual bodies.
 
 Scenario 148 adds a real password recovery write, held before native commit and
 after native completion but before acknowledgement delivery, with trusted Escape/Enter, independent Options,
@@ -12,10 +18,10 @@ on the supported minimum, including its absent public CloseWatcher API. Desktop
 Escape success does not establish Android system Back behavior.
 
 Scenario 145 adds native C0/space edge padding, distinct internal/encoded controls,
-canonical duplicate rejection and padding-only validation. The current 44-body
+canonical duplicate rejection and padding-only validation. The current 45-body
 acceptance gate includes it without changing deadlines or the historical ESR 115 set.
 
-The current Firefox 128 group selects 44 native bodies. Scenario 140 adds
+The current Firefox 128 group selects 45 native bodies. Scenario 140 adds
 numeric IPv4 target aliases, ten browser URL spellings, strict early blocking,
 duplicate rejection, removal controls and exact inactive budgets. Full-group
 acceptance still requires the original complete-result gate; a filtered local
@@ -34,7 +40,7 @@ complete Firefox 128 acceptance gate.
 
 Scenario 144 adds native URL control-character stripping, encoded control scope,
 canonical aliases and exact budgets. Its filtered run does not replace the full
-44-body Firefox 128 acceptance gate.
+45-body Firefox 128 acceptance gate.
 
 ## Historical 5.7.6 baseline, 2026-11-30
 

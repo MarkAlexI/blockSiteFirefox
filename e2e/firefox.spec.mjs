@@ -377,3 +377,6 @@ scenarios.push(...closeBehaviorScenarios);
 
 import { passwordRecoveryScenarios } from './password-recovery-scenarios.mjs';
 scenarios.push(...passwordRecoveryScenarios);
+
+import { backupImportScenarios } from './backup-import-scenarios.mjs';
+scenarios.push(...backupImportScenarios);
