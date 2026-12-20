@@ -1,5 +1,12 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.11**
 
+## Recovery storage failure (149)
+
+The owned browser profile injects a rejected reset write before calling the native storage API. This is fault injection, not a reproduced native quota failure. Real UI and trusted Enter/Escape must keep the original protection and rule intact, announce the localized save error, unlock controls after rejection, and allow cancellation. Another Options still requires the original password; only its later explicit authenticated deletion may remove the rule. Cancellation restores the same opener if it survives, or exactly Add rule if another Options refresh removed it. No hash or password-verification result is fabricated.
+
+Current selection: Chromium 129 core bodies / 148 overall; Firefox 104 core / 149 overall, including 44 in the required Firefox 128 group. Existing retries, deadlines, historical ESR 115 and 24-case macOS smoke sets are unchanged. Android Back and actual storage quota exhaustion remain outside this scenario.
+
+
 ## Native password recovery (148)
 
 The real UI creates the old password and performs license-key recovery. A test
@@ -17,7 +24,7 @@ Firefox's advertised automatic handler remains responsible for its alert.
 No page-level alert replacement or invented reload is used.
 
 The shared evidence gate has negative controls; model tests do not establish
-native behavior. Scenario 148 remains required in core and Firefox 128 (43 bodies).
+native behavior. Scenario 148 remains required in core and Firefox 128 (44 bodies).
 This is desktop coverage; Android Back remains a separate manual check.
 
 ## Native close behavior (146, 147)

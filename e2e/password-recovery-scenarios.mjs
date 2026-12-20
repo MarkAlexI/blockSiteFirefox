@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { until } from './popup-probes.mjs';
 import { requirePasswordRecoveryEvidence } from './password-recovery-evidence.mjs';
+import { passwordRecoveryFailureScenarios } from './password-recovery-failure-scenarios.mjs';
 
 const press = (page, key) => page.keyboard ? page.keyboard.press(key) : page.press(key);
 const front = page => page.front ? page.front() : page.bringToFront();
@@ -157,4 +158,4 @@ export const passwordRecoveryScenarios = [{
       }
     }
   }
-}];
+}, ...passwordRecoveryFailureScenarios];
