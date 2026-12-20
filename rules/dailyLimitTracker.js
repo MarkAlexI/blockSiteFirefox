@@ -18,15 +18,32 @@ export function readAndObserveDailyLimitVisibility() {
     hasFocus: typeof document.hasFocus === 'function' ? document.hasFocus() : null });
   const api = globalThis.browser || globalThis.chrome;
   const key = '__blockDistractionDailyLimitVisibilityV1';
-  if (!globalThis[key] && typeof api?.runtime?.sendMessage === 'function' &&
+  const isAlive = () => {
+    try { return Boolean(api?.runtime?.id); }
+    catch { return false; }
+  };
+  if (!globalThis[key] && isAlive() && typeof api?.runtime?.sendMessage === 'function' &&
       typeof document.addEventListener === 'function') {
+    let active = true;
+    const stop = () => {
+      if (!active) return;
+      active = false;
+      document.removeEventListener('visibilitychange', changed);
+      if (globalThis[key]?.changed === changed) delete globalThis[key];
+    };
+    const failed = error => {
+      // A missing receiver can recover; a lost extension context cannot.
+      if (!isAlive() || /extension context invalidated/i.test(error?.message || '')) stop();
+    };
     const changed = event => {
+      if (!active || !event.isTrusted) return;
+      if (!isAlive()) { stop(); return; }
       const state = document.visibilityState;
-      if (!event.isTrusted || !['visible', 'hidden'].includes(state)) return;
+      if (!['visible', 'hidden'].includes(state)) return;
       try {
         void Promise.resolve(api.runtime.sendMessage({ type: 'daily-limit:visibility',
-          visibilityState: state, observedAt: Date.now() })).catch(() => {});
-      } catch { /* The extension may have been reloaded while this page stayed open. */ }
+          visibilityState: state, observedAt: Date.now() })).catch(failed);
+      } catch (error) { failed(error); }
     };
     document.addEventListener('visibilitychange', changed);
     globalThis[key] = { changed };

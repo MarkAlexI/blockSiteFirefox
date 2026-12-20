@@ -11,7 +11,7 @@ after native completion but before acknowledgement delivery, with trusted Escape
 a native alert/reload and new-password authorization. Both supported Firefox
 versions must execute its body; no simulated write counts as acceptance.
 
-# Firefox Desktop compatibility - 5.7.11, 2026-12-20
+# Firefox Desktop compatibility - 5.7.12, 2026-12-20
 
 Scenarios 146/147 add close/focus and real toolbar-Popup cancellation acceptance
 on the supported minimum, including its absent public CloseWatcher API. Desktop

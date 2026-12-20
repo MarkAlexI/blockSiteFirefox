@@ -23,7 +23,7 @@ function fixture(initialVisibility = 'hidden', transport = 'direct') {
       const values = listeners.get(type) || [];values.push(handler);listeners.set(type, values);
     }
   };
-  const runtime = { sendMessage(message) {
+  const runtime = { id: 'self', sendMessage(message) {
     messages.push(structuredClone(message));
     const result = tracker.visibilityChanged({ ...message, tabId: tab.id, url: tab.url });
     pending.push(result);return result;
