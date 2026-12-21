@@ -17,6 +17,26 @@ const attach = async (e, evidence) => {
   if (e.testInfo) await e.testInfo.attach('native-close-behavior', { contentType: 'application/json', body: JSON.stringify(evidence, null, 2) });
 };
 
+// Popover visibility changes immediately, but the browser queues toggle as a
+// DOM-manipulation task. Observe both in the same snapshot before the next
+// native key: a queued open/close pair may otherwise be coalesced.
+export async function settlePopoverPhase(page, open, timeout) {
+  const state = open ? 'open' : 'closed';
+  const snapshot = await until(() => page.evaluate(() => ({
+    step: 'popover', parentOpen: document.getElementById('rule-packs-dialog').open,
+    childOpen: document.querySelector('.schedule-dialog').open,
+    popoverOpen: document.getElementById('__bdClosePopover').matches(':popover-open'),
+    focusReturned: document.activeElement.id === '__bdClosePopoverOpener',
+    trace: structuredClone(window.__bdCloseTrace)
+  })), value => value.popoverOpen === open && value.trace.popovers.some(event => event.state === state),
+  'native popover ' + state + ' and toggle event settled', timeout);
+  assert.deepEqual(snapshot.trace.popovers, [
+    { state: 'open', trusted: true },
+    ...(!open ? [{ state: 'closed', trusted: true }] : [])
+  ], 'separate native toggle events in transition order');
+  return snapshot;
+}
+
 export const closeBehaviorScenarios = [{
   id: '146', nativeDesktop: true, tags: ['@native-close-behavior', '@native-i18n'],
   title: 'Close requests: native nested dialogs and popover retain focus while cancelled crypto cannot authorize a reopened prompt',
@@ -99,12 +119,9 @@ export const closeBehaviorScenarios = [{
         popover.addEventListener('toggle', event => trace.popovers.push({ state: event.newState, trusted: event.isTrusted }));
       });
       await activate(page, '#__bdClosePopoverOpener');
-      await until(() => page.evaluate(() => document.getElementById('__bdClosePopover').matches(':popover-open')), Boolean, 'native popover shown');
+      await settlePopoverPhase(page, true);
       await press(page, 'Escape');
-      await until(() => page.evaluate(() => !document.getElementById('__bdClosePopover').matches(':popover-open')), Boolean, 'only popover dismissed');
-      evidence.nested.push(await page.evaluate(() => ({ step: 'popover', parentOpen: document.getElementById('rule-packs-dialog').open,
-        childOpen: document.querySelector('.schedule-dialog').open, popoverOpen: document.getElementById('__bdClosePopover').matches(':popover-open'),
-        focusReturned: document.activeElement.id === '__bdClosePopoverOpener', trace: structuredClone(window.__bdCloseTrace) })));
+      evidence.nested.push(await settlePopoverPhase(page, false));
       assert.equal(evidence.nested[0].parentOpen, true); assert.equal(evidence.nested[0].childOpen, true);
       await press(page, 'Escape');
       await until(() => page.evaluate(() => !document.querySelector('.schedule-dialog')), Boolean, 'only schedule dismissed');

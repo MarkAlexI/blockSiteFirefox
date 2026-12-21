@@ -19,7 +19,9 @@ const saveButton = draft + ' .save-btn';
 async function sendNativeInput(windowId, ...args) {
   const active = await nativeTabWindow();
   assert.equal(active.active, BigInt(windowId).toString(), 'Input targets the owned Firefox window');
+  const sentAt = Date.now();
   await execute('xdotool', args, { timeout: 3000 });
+  return { sentAt, completedAt: Date.now() };
 }
 
 async function clickPopupControl(popup, selector, windowId) {
@@ -35,7 +37,11 @@ async function clickPopupControl(popup, selector, windowId) {
       return {
         x: Math.round((view.mozInnerScreenX + x) * view.devicePixelRatio),
         y: Math.round((view.mozInnerScreenY + y) * view.devicePixelRatio),
-        hovered: control.matches(':hover')
+        hovered: control.matches(':hover'),
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        origin: { x: view.mozInnerScreenX, y: view.mozInnerScreenY, dpr: view.devicePixelRatio },
+        viewport: { width: view.innerWidth, height: view.innerHeight },
+        disabled: control.disabled === true
       };
     }, selector);
     if (!current) { lastPoint = null; return null; }
@@ -48,8 +54,52 @@ async function clickPopupControl(popup, selector, windowId) {
     }
     return current.hovered && Date.now() - stableSince >= 300 ? current : null;
   }, Boolean, `Stable native Popup pointer target ${selector}`);
-  await sendNativeInput(windowId, 'click', '1');
-  return point;
+  return { ...point, ...await sendNativeInput(windowId, 'click', '1') };
+}
+
+// Record native input before filtering it to the two required controls. A
+// missed Save must remain a failure, but the next artifact can distinguish
+// wrong-target input, a missing pointer phase and an absent click entirely.
+export function installFreshPopupInputJournal(view, { addButton, saveButton }) {
+  view.__bdFirstPopupClicks = [];
+  view.__bdFirstPopupPointerEvents = [];
+  const describe = target => ({
+    tag: target?.tagName || null, id: target?.id || null,
+    className: typeof target?.className === 'string' ? target.className : null,
+    row: target?.closest?.('.rule')?.dataset.ruleId ?? null
+  });
+  const identify = target => target?.closest?.(addButton) ? 'add' : target?.closest?.(saveButton) ? 'save' : null;
+  for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+    view.addEventListener(type, event => {
+      view.__bdFirstPopupPointerEvents.push({
+        type, control: identify(event.target), trusted: event.isTrusted, at: Date.now(),
+        target: describe(event.target), active: describe(view.document.activeElement),
+        button: event.button, buttons: event.buttons, pointerType: event.pointerType ?? null,
+        clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY
+      });
+    }, { capture: true });
+  }
+  // Retain the existing document-level acceptance oracle unchanged.
+  view.document.addEventListener('click', event => {
+    const control = identify(event.target);
+    if (control) view.__bdFirstPopupClicks.push({ control, trusted: event.isTrusted, at: Date.now() });
+  }, { capture: true });
+  return { url: view.location.href, surface: view.document.body.dataset.popupSurface,
+    rows: view.document.querySelectorAll('.rule[data-rule-id]').length, at: Date.now() };
+}
+
+export function readFreshPopupInputJournal(view, { input, saveButton }) {
+  const doc = view.document, save = doc.querySelector(saveButton), field = doc.querySelector(input);
+  const rect = save?.getBoundingClientRect();
+  return {
+    clicks: view.__bdFirstPopupClicks, events: view.__bdFirstPopupPointerEvents,
+    document: { focused: doc.hasFocus(), visibility: doc.visibilityState,
+      active: doc.activeElement?.tagName ?? null, activeId: doc.activeElement?.id ?? null },
+    draft: { present: Boolean(field), length: field?.value.length ?? null },
+    save: { present: Boolean(save), hovered: save?.matches(':hover') ?? null,
+      disabled: save?.disabled ?? null, ariaDisabled: save?.getAttribute('aria-disabled') ?? null,
+      rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null }
+  };
 }
 
 async function readStorage(host) {
@@ -102,6 +152,7 @@ export const freshInstallPopupScenarios = [{
         'The native install Options page must still be pending');
     };
 
+    let popup;
     try {
       evidence.held = await until(() => read(false), state => Boolean(state?.read && state.installs.length),
         'Fresh install reached the held native read');
@@ -112,16 +163,8 @@ export const freshInstallPopupScenarios = [{
       await assertNoOptions();
       await host.front({ reselect: true });
       evidence.window = await host.activateNativeWindow();
-      const popup = await openToolbarPopup(host);
-      evidence.popup = await popup.evaluate((view, { addButton, saveButton }) => {
-        view.__bdFirstPopupClicks = [];
-        view.document.addEventListener('click', event => {
-          const control = event.target.closest(addButton) ? 'add' : event.target.closest(saveButton) ? 'save' : null;
-          if (control) view.__bdFirstPopupClicks.push({ control, trusted: event.isTrusted, at: Date.now() });
-        }, { capture: true });
-        return { url: view.location.href, surface: view.document.body.dataset.popupSurface,
-          rows: view.document.querySelectorAll('.rule[data-rule-id]').length, at: Date.now() };
-      }, { addButton, saveButton });
+      popup = await openToolbarPopup(host);
+      evidence.popup = await popup.evaluate(installFreshPopupInputJournal, { addButton, saveButton });
       assert.equal(evidence.popup.url, e.popupUrl);
       assert.equal(evidence.popup.surface, 'toolbar');
       assert.equal(evidence.popup.rows, 0);
@@ -163,6 +206,18 @@ export const freshInstallPopupScenarios = [{
       assert.equal(evidence.settled.adds.length, 1);
       assert.deepEqual(evidence.settled.replies.map(({ request, success }) => ({ request, success })),
         [{ request: 1, success: true }]);
+    } catch (error) {
+      // Read the existing evidence BEFORE releasing initialization. Never
+      // convert a diagnostic read failure into acceptance or mask the cause.
+      if (popup) {
+        try { evidence.inputFailure = await popup.evaluate(readFreshPopupInputJournal, { input, saveButton }); }
+        catch (diagnosticError) { evidence.inputFailure = { error: String(diagnosticError) }; }
+        try { evidence.probeAtFailure = await read(false); }
+        catch (diagnosticError) { evidence.probeAtFailure = { error: String(diagnosticError) }; }
+        try { evidence.pointerAtFailure = (await execute('xdotool', ['getmouselocation', '--shell'], { timeout: 3000 })).stdout.trim(); }
+        catch (diagnosticError) { evidence.pointerAtFailure = { error: String(diagnosticError) }; }
+      }
+      throw error;
     } finally {
       if (!evidence.release?.releasedAt) await read(true);
     }
