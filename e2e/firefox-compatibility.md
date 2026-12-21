@@ -214,3 +214,6 @@ incorrect observation metadata and permission loss hidden by another grant.
 - https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/
 - https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 - https://support.mozilla.org/en-US/kb/root-certificate-expiration
+
+
+Scenario 151 additionally requires twenty genuine toolbar Popup cycles, native Escape and Options navigation, five fresh Options documents, and allowed/blocked navigation controls on Firefox 128. It is part of the strict minimum-128 inventory (46 scenario bodies). Historical ESR 115 and macOS smoke inventories are unchanged.

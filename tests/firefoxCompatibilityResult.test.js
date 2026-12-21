@@ -56,8 +56,8 @@ test('compatibility selection retains native bodies and rejects partial or dupli
   assert.ok(!compatibilityIdsFor('esr115').includes('144'));
   assert.ok(compatibilityIdsFor('compatibility').includes('145'), 'native C0 padding runs on the supported minimum');
   assert.ok(!compatibilityIdsFor('esr115').includes('145'));
-  for (const id of ['146', '147', '148', '149', '150']) {
-    assert.ok(compatibilityIdsFor('compatibility').includes(id), 'native close behavior stays required on Firefox 128');
+  for (const id of ['146', '147', '148', '149', '150', '151']) {
+    assert.ok(compatibilityIdsFor('compatibility').includes(id), 'native UI behavior stays required on Firefox 128');
     assert.ok(!compatibilityIdsFor('esr115').includes(id));
   }
   for (const group of ['compatibility', 'esr115']) {
@@ -101,7 +101,16 @@ test('ESR 115 gate rejects absent or synthetic grants and permission loss hidden
 });
 
 test('compatibility gate accepts complete Firefox 128 native evidence', () => {
-  assert.equal(verifyCompatibilityResult(evidence()).passed, 45);
+  assert.equal(verifyCompatibilityResult(evidence()).passed, 46);
+});
+
+test('compatibility gate rejects a self-consistent report that omits native Popup reopening', () => {
+  const report = evidence();
+  report.tests = report.tests.filter(item => item.id !== '151');
+  report.selected = report.tests.length;
+  report.stats.passed = report.tests.length;
+  report.stats.bodiesStarted = report.tests.length;
+  assert.throws(() => verifyCompatibilityResult(report));
 });
 
 test('compatibility gate rejects another browser, driver or release and temporary installation', () => {

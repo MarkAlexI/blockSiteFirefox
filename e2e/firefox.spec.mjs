@@ -380,3 +380,6 @@ scenarios.push(...passwordRecoveryScenarios);
 
 import { backupImportScenarios } from './backup-import-scenarios.mjs';
 scenarios.push(...backupImportScenarios);
+
+import { popupReopenScenarios } from './popup-reopen-scenarios.mjs';
+scenarios.push(...popupReopenScenarios);
