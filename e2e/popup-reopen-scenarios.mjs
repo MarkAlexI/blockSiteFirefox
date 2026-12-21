@@ -3,6 +3,18 @@ import { openToolbarPopup, toolbarCount, until } from './popup-probes.mjs';
 import { nativeCloseInput } from './close-native-input.mjs';
 import { requirePopupReopenEvidence, semanticReopenDnr } from './popup-reopen-evidence.mjs';
 
+export function observePopupReopenToggle(view) {
+  view.__bdReopenToggleTrusted = null;
+  // Popup rendering can replace the button while native input settles.
+  // Observe the first matching click on the stable document, including false.
+  const recordClick = event => {
+    if (!event.target?.closest?.('.rule-toggle-popup')) return;
+    view.__bdReopenToggleTrusted = event.isTrusted;
+    view.document.removeEventListener('click', recordClick, true);
+  };
+  view.document.addEventListener('click', recordClick, true);
+}
+
 async function closePage(e, page) {
   if (typeof page.close === 'function') await page.close();
   else await e.command('browsingContext.close', { context: page.context });
@@ -60,12 +72,7 @@ export const popupReopenScenarios = [{
         const rendered = await until(() => renderedRows(popup), rows => JSON.stringify(rows) === JSON.stringify(expected),
           'fresh native popup reflects the saved assignment');
         const popupViewsOpen = await toolbarCount(options);
-        await popup.evaluate(v => {
-          v.__bdReopenToggleTrusted = null;
-          v.document.querySelector('.rule-toggle-popup').addEventListener('click', event => {
-            v.__bdReopenToggleTrusted = event.isTrusted;
-          }, { capture: true, once: true });
-        });
+        await popup.evaluate(observePopupReopenToggle);
         const toggleInput = await input.click(popup, '.rule-toggle-popup');
         disabled = !disabled;
         const state = await until(() => e.state(), state => state.rules.length === 1 &&
