@@ -1,5 +1,35 @@
 # Firefox Desktop E2E - BlockDistraction **5.7.12**
 
+## Standalone listener lifecycle diagnostic (Mozilla Bug 2087790)
+
+Run from the repository root after installing the existing E2E dependencies
+(`npm --prefix e2e ci`). Supply local browser/driver binaries; the probe creates
+an isolated headless session and installs a disposable MV3 fixture with its own
+ID and only the `storage` permission. It never installs BlockDistraction or
+uses the current browser profile.
+
+```sh
+node e2e/listener-lifecycle-probe.mjs \
+  --binary=/path/to/firefox --driver=/path/to/geckodriver \
+  --output=/path/to/listener-evidence.json --expect=observe \
+  --batches=40000,40000,40000,40000,40000
+```
+
+Use `--expect=retained` only for a known affected positive-control build, and
+`--expect=released` for a known fixed build; otherwise use `observe`. For an
+older driver without `--allow-system-access` (verified with geckodriver 0.35.0),
+set `BD_GECKODRIVER_LEGACY=1`. An unsupported privileged diagnostic fails; it
+does not silently substitute a JS listener count. The output contains actual
+storage write/readback and callback evidence, parent proxy-map counts, optional
+parent resident-memory samples and one extension-tab close/reopen cycle.
+
+This tests `storage.onChanged`, not DOM listeners. The actual callback contract
+is strict in all modes, including on affected builds. The privileged proxy-map
+shape may change with Firefox releases; `observe` does not certify that a build
+is fixed. Memory samples are descriptive, not a leak verdict. The result is not
+coverage of the real toolbar Popup, background restart, Android, or natural
+BlockDistraction use. Keep this diagnostic outside the default CI inventory.
+
 ## Daily Limit observer lifecycle
 
 The injected visibility observer stops its own listener after extension context
