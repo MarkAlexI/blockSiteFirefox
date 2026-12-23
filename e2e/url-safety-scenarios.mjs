@@ -161,10 +161,16 @@ export const urlSafetyScenarios = [{
     const page = await e.openOptions();
     const portTarget = 'portcase.bd-e2e.test:18080/blocked';
     const defaultTarget = 'defaultpath.bd-e2e.test/blocked';
-    const patterns = [portTarget, defaultTarget, 'portpartial'];
+    const explicitDefaultTarget = 'http://defaultpath.bd-e2e.test:80/blocked';
+    const patterns = [portTarget, explicitDefaultTarget, 'portpartial'];
     // Prove the fixture transport accepts both ports before installing rules.
     for (const port of [18080, 18081]) {
       const control = await e.newPage(`http://portcase.bd-e2e.test:${port}/open`);
+      assert.equal(await control.evaluate(() => document.querySelector('h1')?.textContent), 'BD E2E fixture');
+    }
+    for (const url of ['http://defaultpath.bd-e2e.test/blocked/preflight', 'http://defaultpath.bd-e2e.test:80/blocked/preflight']) {
+      const control = await e.newPage(url);
+      assert.equal(await control.url(), 'http://defaultpath.bd-e2e.test/blocked/preflight');
       assert.equal(await control.evaluate(() => document.querySelector('h1')?.textContent), 'BD E2E fixture');
     }
     for (const blockURL of patterns) {
@@ -180,15 +186,17 @@ export const urlSafetyScenarios = [{
     }
     const state = await e.state();
     assert.deepEqual(state.rules.map(rule => rule.blockURL).sort(), [...patterns].sort());
-    assert.deepEqual(state.dnr.map(rule => rule.condition.urlFilter).sort(), patterns.map(pattern => `||${pattern}`).sort());
+    assert.deepEqual(state.dnr.map(rule => rule.condition.urlFilter).sort(), [portTarget, defaultTarget, 'portpartial'].map(pattern => `||${pattern}`).sort());
 
     const cases = [
       { url: 'http://portcase.bd-e2e.test:18080/blocked/one', pattern: portTarget, blocked: true },
       { url: 'http://sub.portcase.bd-e2e.test:18080/blocked/one', pattern: portTarget, blocked: true },
       { url: 'http://portcase.bd-e2e.test:18081/blocked/one', pattern: portTarget, blocked: false },
       { url: 'http://portcase.bd-e2e.test/blocked/one', pattern: portTarget, blocked: false },
-      { url: 'http://defaultpath.bd-e2e.test:18080/blocked/one', pattern: defaultTarget, blocked: false },
-      { url: 'http://defaultpath.bd-e2e.test/blocked/one', pattern: defaultTarget, blocked: true },
+      { url: 'http://defaultpath.bd-e2e.test:18080/blocked/one', pattern: explicitDefaultTarget, blocked: false },
+      { url: 'http://defaultpath.bd-e2e.test/blocked/one', pattern: explicitDefaultTarget, blocked: true },
+      { url: 'http://defaultpath.bd-e2e.test:80/blocked/two', pattern: explicitDefaultTarget, blocked: true },
+      { url: 'http://defaultpath.bd-e2e.test:80/other', serializedUrl: 'http://defaultpath.bd-e2e.test/other', pattern: explicitDefaultTarget, blocked: false },
       { url: 'http://m.portpartial.bd-e2e.test:18081/open', pattern: 'portpartial', blocked: true },
       { url: 'http://notportpartial.bd-e2e.test:18081/open', pattern: 'portpartial', blocked: false }
     ];
@@ -203,7 +211,7 @@ export const urlSafetyScenarios = [{
         await e.assertBlocked(input.url, 'always');
       } else {
         const control = await e.newPage(input.url);
-        assert.equal(await control.url(), input.url);
+        assert.equal(await control.url(), input.serializedUrl ?? input.url);
         assert.equal(await control.evaluate(() => document.querySelector('h1')?.textContent), 'BD E2E fixture');
       }
     }

@@ -218,11 +218,11 @@ fulfillment. The caret before the port retains advanced DNR syntax explicitly.
 
 ## Native URL canonicalization scenario 137
 
-Four phases exercise Unicode and punycode targets, literal and percent-encoded
-dot segments, double-encoding controls, domain boundaries and partial-path
-suffixes. Real rules:add/rules:delete calls install and remove native filters.
-Each run requires 25 unarmed preflights, 25 armed visits (14 blocked before
-HTTP, 11 allowed) and four removal controls: 54 attempts and 40 fresh HTTP/DOM
+Six phases exercise Unicode and punycode targets, literal and percent-encoded
+dot segments, unreserved ~ versus %7E/%7e, double-encoding controls, domain
+boundaries and partial-path suffixes. Real rules:add/rules:delete calls install and remove native filters.
+Each run requires 39 unarmed preflights, 39 armed visits (21 blocked before
+HTTP, 18 allowed) and six removal controls: 84 attempts and 63 fresh HTTP/DOM
 identities. Compiler and JS matcher run in the installed production extension;
 ASCII serialized expectations are declared independently. Exact inactive
 budgets 123417/43991 ms, lastSample=null and the unrelated saved rule persist.

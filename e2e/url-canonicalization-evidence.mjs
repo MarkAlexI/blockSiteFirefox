@@ -40,6 +40,29 @@ export function canonicalizationMatrix(port) {
         row(DOT_HOST, '/a/%252E%252E/final', DOT_HOST, '/a/%252E%252E/final', false),
         row(DOT_HOST, '/a/final', DOT_HOST, '/a/final', false),
         row('child.' + DOT_HOST, '/final', 'child.' + DOT_HOST, '/final', true)
+      ] },
+    // An unreserved character is not an instruction to decode a stored path.
+    // Preserve the existing case-insensitive substring contract: %7E and %7e
+    // share a filter, but neither is the literal ~ or the double-encoded %257E.
+    { name: 'literal-unreserved', target: `${DOT_HOST}:${port}/path/~user`,
+      filter: `||${DOT_HOST}:${port}/path/~user`, rows: [
+        row(DOT_HOST, '/path/~user', DOT_HOST, '/path/~user', true),
+        row(DOT_HOST, '/path/~user/profile', DOT_HOST, '/path/~user/profile', true),
+        row(DOT_HOST, '/path/%7Euser', DOT_HOST, '/path/%7Euser', false),
+        row(DOT_HOST, '/path/%7euser', DOT_HOST, '/path/%7euser', false),
+        row(DOT_HOST, '/path/%257Euser', DOT_HOST, '/path/%257Euser', false),
+        row('child.' + DOT_HOST, '/path/~user', 'child.' + DOT_HOST, '/path/~user', true),
+        row('x' + DOT_HOST, '/path/~user', 'x' + DOT_HOST, '/path/~user', false)
+      ] },
+    { name: 'encoded-unreserved', target: `${DOT_HOST}:${port}/path/%7Euser`,
+      filter: `||${DOT_HOST}:${port}/path/%7Euser`, rows: [
+        row(DOT_HOST, '/path/%7Euser', DOT_HOST, '/path/%7Euser', true),
+        row(DOT_HOST, '/path/%7euser', DOT_HOST, '/path/%7euser', true),
+        row(DOT_HOST, '/path/%7Euser/profile', DOT_HOST, '/path/%7Euser/profile', true),
+        row(DOT_HOST, '/path/~user', DOT_HOST, '/path/~user', false),
+        row(DOT_HOST, '/path/%257Euser', DOT_HOST, '/path/%257Euser', false),
+        row('child.' + DOT_HOST, '/path/%7Euser', 'child.' + DOT_HOST, '/path/%7Euser', true),
+        row('x' + DOT_HOST, '/path/%7Euser', 'x' + DOT_HOST, '/path/%7Euser', false)
       ] }
   ];
 }
@@ -65,7 +88,7 @@ export function requireCanonicalizationEvidence(evidence) {
   };
   requireBudgets(evidence.initialUsage);
   assert.deepEqual(evidence.initialFilters, []);
-  assert.equal(evidence.preflight.length, 25);
+  assert.equal(evidence.preflight.length, 39);
   let preflightIndex = 0;
   for (const phase of matrix) for (const [index, row] of phase.rows.entries()) {
     check(evidence.preflight[preflightIndex++], row, phase.name, 'preflight', index, false, '');
@@ -84,6 +107,6 @@ export function requireCanonicalizationEvidence(evidence) {
     check(phase.removal, expected.rows[0], expected.name, 'removed', 0, false, '');
   }
   assert.deepEqual(evidence.finalUsage, evidence.initialUsage);
-  assert.equal(ids.length, 40); assert.equal(new Set(ids).size, ids.length, 'every allowed visit has its own HTTP/DOM identity');
-  assert.equal(evidence.requests.length, 40); assert.equal(evidence.documents.length, 40);
+  assert.equal(ids.length, 63); assert.equal(new Set(ids).size, ids.length, 'every allowed visit has its own HTTP/DOM identity');
+  assert.equal(evidence.requests.length, 63); assert.equal(evidence.documents.length, 63);
 }

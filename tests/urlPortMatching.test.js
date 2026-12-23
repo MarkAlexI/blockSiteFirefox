@@ -47,11 +47,22 @@ test('URL ports: portless paths follow DNR URL syntax while short domain and por
 });
 
 test('URL ports: default-port canonicalization remains scheme-aware', () => {
-  for (const input of ['http://example.test:80/path', 'https://example.test:443/path']) {
-    assert.equal(normalizePathRule(input), 'example.test/path');
-    assert.equal(doesUrlMatchBlockRule(input, input), true);
+  const equivalent = ['http://example.test/path', 'http://example.test:80/path',
+    'https://example.test/path', 'https://example.test:443/path'];
+  for (const target of equivalent) {
+    assert.equal(normalizePathRule(target), 'example.test/path');
+    assert.equal(factory(1, target, '').condition.urlFilter, '||example.test/path');
+    for (const url of equivalent) assert.equal(doesUrlMatchBlockRule(url, target), true, url + ' vs ' + target);
+    for (const url of ['https://example.test:80/path', 'http://example.test:443/path',
+      'https://example.test:444/path', 'http://example.test:80/other', 'http://notexample.test:80/path']) {
+      assert.equal(doesUrlMatchBlockRule(url, target), false, url + ' vs ' + target);
+    }
   }
   assert.equal(normalizePathRule('https://example.test:80/path'), 'example.test:80/path');
+  assert.equal(normalizePathRule('http://example.test:443/path'), 'example.test:443/path');
+  // A scheme-less rule retains its documented HTTPS-default interpretation.
+  assert.equal(normalizePathRule('example.test:80/path'), 'example.test:80/path');
+  assert.equal(normalizePathRule('example.test:443/path'), 'example.test/path');
 });
 
 test('URL ports: Daily Limit selection distinguishes otherwise identical port-specific targets', () => {

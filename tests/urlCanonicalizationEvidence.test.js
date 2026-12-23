@@ -6,10 +6,10 @@ import { createCanonicalizationFixture, ownsCanonicalizationUrl } from '../e2e/u
 import { createDnrUrlFilter } from '../rules/dnrRuleFactory.js';
 import { doesUrlMatchBlockRule } from '../rules/urlRuleMatcher.js';
 
-test('declared IDN and dot-segment cases use independent serialized expectations and preserve partial paths', () => {
+test('declared IDN, dot-segment and unreserved-encoding cases use independent serialized expectations and preserve partial paths', () => {
   const matrix = canonicalizationMatrix(43137);
-  assert.equal(matrix.length, 4); assert.equal(matrix.flatMap(p => p.rows).length, 25);
-  assert.equal(matrix.flatMap(p => p.rows).filter(r => r.blocked).length, 14);
+  assert.equal(matrix.length, 6); assert.equal(matrix.flatMap(p => p.rows).length, 39);
+  assert.equal(matrix.flatMap(p => p.rows).filter(r => r.blocked).length, 21);
   for (const phase of matrix) {
     assert.equal(createDnrUrlFilter(phase.target), phase.filter);
     for (const [index, row] of phase.rows.entries()) {
@@ -44,6 +44,10 @@ function modelEvidence() {
 test('the canonicalization oracle accepts the complete model control', () => requireCanonicalizationEvidence(modelEvidence()));
 for (const [name, change] of [
   ['missing phase', e => e.phases.pop()],
+  ['decoded percent-encoded preflight', e => { e.preflight.at(-7).finalUrl = e.preflight.at(-7).finalUrl.replace('%7E', '~'); }],
+  ['literal and encoded filters conflated', e => { e.phases.at(-1).nativeFilters = e.phases.at(-2).nativeFilters; }],
+  ['encoded spelling fails to block', e => { e.phases.at(-1).visits[1].blocked = false; }],
+  ['double encoding falsely blocked', e => { e.phases.at(-1).visits[4].blocked = true; }],
   ['missing preflight', e => e.preflight.pop()],
   ['missing visit', e => e.phases[0].visits.pop()],
   ['wrong Unicode input', e => { e.phases[0].visits[0].inputUrl += '-other'; }],
