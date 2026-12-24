@@ -48,7 +48,7 @@ async function jsonBody(request) {
 
 // Real HTTP/TLS at the unchanged production URL, served only on loopback.
 // There is no outbound connection or forwarding path in this proxy.
-export async function createFixtureProxy({ root, html, verifyUrl, expectedPayload, additionalExpectedPayloads = [],
+export async function createFixtureProxy({ root, html, allowFixtureHttpUrl = () => false, verifyUrl, expectedPayload, additionalExpectedPayloads = [],
   verificationHandler, onVerification = () => {}, telemetryUrl = null,
   telemetryHandler = async () => ({ status: 202, body: { ok: true } }), onTelemetry = () => {}, onEvent = () => {}, onError = () => {}, onTlsError = () => {} }) {
   const target = new URL(verifyUrl);
@@ -110,7 +110,7 @@ export async function createFixtureProxy({ root, html, verifyUrl, expectedPayloa
   const server = createServer((request, response) => {
     let url;
     try { url = new URL(request.url); } catch { deny(response); return; }
-    if (url.protocol !== 'http:' || !url.hostname.replace(/\.$/, '').endsWith('.bd-e2e.test') ||
+    if (url.protocol !== 'http:' || (!url.hostname.replace(/\.$/, '').endsWith('.bd-e2e.test') && allowFixtureHttpUrl(url) !== true) ||
         !['GET', 'HEAD'].includes(request.method)) {
       deny(response); return;
     }

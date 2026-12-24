@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { serializationMatrix, requireSerializationVisit } from '../e2e/url-serialization-evidence.mjs';
-import { createSerializationFixture, ownsSerializationUrl } from '../e2e/url-serialization-fixture.mjs';
+import { createSerializationFixture, ownsSerializationUrl, ownsProtectedSerializationUrl } from '../e2e/url-serialization-fixture.mjs';
 import { createDnrUrlFilter } from '../rules/dnrRuleFactory.js';
 import { doesUrlMatchBlockRule } from '../rules/urlRuleMatcher.js';
 
-test('declared FQDN and encoding cases retain five filters and twenty independent outcomes', () => {
+test('declared FQDN and encoding cases retain six filters and twenty-nine independent outcomes', () => {
   const phases = serializationMatrix(43121);
-  assert.equal(phases.length, 5);
-  assert.equal(phases.flatMap(phase => phase.rows).length, 20);
-  assert.equal(phases.flatMap(phase => phase.rows).filter(row => row.blocked).length, 11);
+  assert.equal(phases.length, 6);
+  assert.equal(phases.flatMap(phase => phase.rows).length, 29);
+  assert.equal(phases.flatMap(phase => phase.rows).filter(row => row.blocked).length, 14);
   for (const phase of phases) {
     assert.equal(createDnrUrlFilter(phase.target), phase.filter);
     for (const row of phase.rows) assert.equal(doesUrlMatchBlockRule(
@@ -73,4 +73,49 @@ test('real loopback fixture retains dotted Host, non-default port and double-enc
     assert.equal(ownsSerializationUrl(new URL(url)), true);
   } finally { await fixture.close(); }
   assert.equal(e.navigationFixture, null);
+});
+
+test('protected native HTTP admission is exact, offline and scoped to the scenario token', async () => {
+  const origin = 'http://markdigital.cc.:43121';
+  const url = new URL(origin + '/bd-protected-dnr-qa?qa136=unit-preflight');
+  assert.equal(ownsProtectedSerializationUrl(url), true);
+  for (const other of [
+    origin + '/other?qa136=unit-preflight',
+    origin + '/bd-protected-dnr-qa',
+    'https://markdigital.cc.:43121/bd-protected-dnr-qa?qa136=unit-preflight',
+    'http://notmarkdigital.cc:43121/bd-protected-dnr-qa?qa136=unit-preflight',
+    'http://child.child.markdigital.cc:43121/bd-protected-dnr-qa?qa136=unit-preflight',
+    'http://markdigital.cc.example.com:43121/bd-protected-dnr-qa?qa136=unit-preflight'
+  ]) assert.equal(ownsProtectedSerializationUrl(new URL(other)), false, other);
+  const e = { worker: {}, navigationFixture: null };
+  const fixture = await createSerializationFixture(e, 'unit');
+  try {
+    url.port = String(fixture.port);
+    assert.equal(fixture.owns(url), true);
+    const differentToken = new URL(url); differentToken.searchParams.set('qa136', 'other-preflight');
+    assert.equal(fixture.owns(differentToken), false);
+    const differentPort = new URL(url); differentPort.port = String(fixture.port + 1);
+    assert.equal(fixture.owns(differentPort), false);
+    const request = value => new Promise((resolve, reject) => {
+      http.get({ hostname: '127.0.0.1', port: fixture.port, path: value.pathname + value.search,
+        headers: { host: value.host } }, response => { response.resume(); response.on('end', () => resolve(response.statusCode)); }).on('error', reject);
+    });
+    assert.equal(await request(differentToken), 404);
+    assert.equal(await request(url), 200);
+    assert.equal(fixture.hits(url.href).length, 1);
+    assert.equal(fixture.hits(differentToken.href).length, 0);
+  } finally { await fixture.close(); }
+  const config = { fixtureHtml: () => 'previous' };
+  const firefox = { config, proxy: { port: 43121 }, events: [] };
+  const proxyFixture = await createSerializationFixture(firefox, 'unit');
+  try {
+    url.port = '43121';
+    assert.equal(config.fixtureHttpUrl(url), true);
+    const wrong = new URL(url); wrong.searchParams.set('qa136', 'other-preflight');
+    assert.equal(config.fixtureHttpUrl(wrong), false);
+    wrong.searchParams.set('qa136', 'unit-preflight'); wrong.port = '43122';
+    assert.equal(config.fixtureHttpUrl(wrong), false);
+  } finally { await proxyFixture.close(); }
+  assert.equal(config.fixtureHttpUrl, undefined);
+  assert.equal(config.fixtureHtml(), 'previous');
 });

@@ -7,6 +7,7 @@ import test from 'node:test';
 import tls from 'node:tls';
 import { createFixtureProxy } from '../e2e/fixture-proxy.mjs';
 import { frameFixtureHtml, frameUrls } from '../e2e/frame-fixture.mjs';
+import { createSerializationFixture } from '../e2e/url-serialization-fixture.mjs';
 
 const payload = { key: 'BD-E2E-VALID-KEY', version: '5.3.18' };
 const verifyUrl = 'https://blockdistraction.com/api/verifyKey';
@@ -77,6 +78,43 @@ async function httpsRequest(proxy, { method = 'POST', body = payload,
     });
   });
 }
+
+test('protected-host HTTP fixture admits only active exact token, port and path; HTTPS stays denied', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'bd-protected-proxy-'));
+  const e = { config: {}, events: [] };
+  let fixture;
+  try {
+    e.proxy = await createFixtureProxy({ root, html: url => e.config.fixtureHtml?.(url) ?? '',
+      allowFixtureHttpUrl: url => e.config.fixtureHttpUrl?.(url) === true,
+      verifyUrl, expectedPayload: payload,
+      verificationHandler: async () => ({ status: 200, body: { isPro: true } }),
+      onEvent: event => e.events.push(event) });
+    const url = new URL(`http://markdigital.cc.:${e.proxy.port}/bd-protected-dnr-qa?qa136=unit-preflight`);
+    assert.equal((await httpRequest(e.proxy.port, url.href)).status, 502);
+    fixture = await createSerializationFixture(e, 'unit');
+    const accepted = await httpRequest(e.proxy.port, url.href);
+    assert.equal(accepted.status, 200);
+    const [document] = fixture.documents;
+    assert.ok(accepted.body.includes(document.id));
+    assert.equal(document.url, url.href);
+    const changed = overrides => Object.assign(new URL(url), overrides).href;
+    for (const other of [
+      changed({ hostname: 'markdigital.cc.example.com' }), changed({ pathname: '/other' }),
+      changed({ search: '?qa136=wrong-preflight' }), changed({ port: String(e.proxy.port + 1) }),
+      changed({ protocol: 'https:' })
+    ]) assert.equal((await httpRequest(e.proxy.port, other)).status, 502, other);
+    const tunnel = await connect(e.proxy.port, 'markdigital.cc:443');
+    try { assert.equal(tunnel.status, 502, 'no TLS tunnel to real protected host'); }
+    finally { tunnel.socket.destroy(); }
+    await fixture.close(); fixture = null;
+    assert.equal((await httpRequest(e.proxy.port, url.href)).status, 502);
+    assert.equal(e.events.length, 1, 'only the active exact request reached HTTP fixture');
+  } finally {
+    await fixture?.close();
+    await e.proxy?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test('Firefox E2E proxy serves native HTTP/TLS without external forwarding', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'bd-proxy-test-'));

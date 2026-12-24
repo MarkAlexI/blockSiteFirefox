@@ -1945,11 +1945,12 @@ and [runtime.onStartup](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons
 ## FQDN ports and native URL serialization (136)
 
 Scenario 136 compares the packaged production compiler and JS matcher with
-actual native DNR navigation for five filters and twenty declared cases:
-domain-label boundaries, DNS trailing dots, literal paths, `%2F` and `%252F`.
-Every case first reaches real HTTP with no Basic rule. Armed rows require
-eleven blocks before HTTP and nine fresh HTTP/DOM identities. Five removal
-controls must reach HTTP again; exact inactive 123417/43991 ms budgets remain.
+actual native DNR navigation for six filters and twenty-nine declared cases:
+domain-label boundaries, DNS trailing dots, literal paths, `%2F`, `%252F`
+and protected-domain DNR exclusions. Every case first reaches real HTTP with
+no Basic rule. Armed rows require fourteen blocks before HTTP and fifteen
+fresh HTTP/DOM identities. Six removal controls must reach HTTP again; exact
+inactive 123417/43991 ms budgets remain.
 
 Firefox uses its existing loopback HTTP proxy, including the reserved fixture
 namespace's trailing-dot spelling. Chromium uses a real loopback HTTP server
@@ -1957,6 +1958,18 @@ and scoped DNS mappings, without route fulfillment for the test documents.
 The literal current filter contract is retained: domain-only rules cover the
 dot alias; path rules keep the dot and non-default port in the URL filter.
 No path is decoded before compilation or matching.
+
+The protected-exclusions phase arms the ordinary fragment `markdigital`.
+It requires the installed native rule to retain both `markdigital.cc` and
+`markdigital.cc.` in `excludedRequestDomains`. The exact protected authorities
+and child subdomain (both spellings) must reach HTTP; three suffix impostors
+must block before HTTP, and a prefixed label and path-only lookalike remain
+allowed. The protected test path, unique scenario token and loopback port
+scope fixture access; no request is forwarded to the real protected host.
+The offline proxy denies these authorities before and after the scenario,
+and never permits HTTPS CONNECT to them.
+
+Relevant native-engine discussion: [Bugzilla 2107531](https://bugzilla.mozilla.org/show_bug.cgi?id=2107531).
 
 This caught a production classifier defect: a bare `host.:port/path` looked
 like an unsupported scheme, so DNR synchronization excluded it before the

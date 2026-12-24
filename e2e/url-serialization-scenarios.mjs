@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createSerializationFixture } from './url-serialization-fixture.mjs';
-import { serializationMatrix, requireSerializationVisit } from './url-serialization-evidence.mjs';
+import { serializationMatrix, requireSerializationVisit, PROTECTED_SERIALIZATION_HOST } from './url-serialization-evidence.mjs';
 
 const assignment = listId => ({ listId, disabledByUser: false, blockingMode: 'daily_limit', schedule: null, dailyLimit: { minutes: 10 } });
 const usage = { version: 2, usageSeconds: { '21:general': 123, '21:list-1': 43 },
@@ -22,10 +22,10 @@ async function settleDnr(e, filters) {
 }
 
 export const urlSerializationScenarios = [{
-  id: '136', tags: ['@native-url-serialization'], nativeDesktop: true,
-  title: 'URL serialization: native DNR and production matcher retain FQDN dots, domain boundaries and single versus double encoded slashes',
+  id: '136', tags: ['@native-url-serialization', '@native-protected-serialization'], nativeDesktop: true,
+  title: 'URL serialization: native DNR and production matcher retain FQDN dots, domain boundaries, encoded slashes and protected exclusions',
   async run(e) {
-    const fixture = await createSerializationFixture(e), token = randomUUID();
+    const token = randomUUID(), fixture = await createSerializationFixture(e, token);
     const evidence = { schemaVersion: 1, scenario: '136', token, port: fixture.port,
       transport: e.worker ? 'real loopback HTTP and native DNS mappings' : 'real Firefox loopback HTTP proxy', phases: [] };
     if (e.result) e.result.urlSerialization = evidence;
@@ -47,8 +47,10 @@ export const urlSerializationScenarios = [{
       try {
         const document = await page.evaluate(() => ({ id: document.querySelector('meta[name="bd-url-id"]')?.content,
           url: document.querySelector('meta[name="bd-url-request"]')?.content }));
-        return { url, finalUrl: await page.url(), blocked: false, requests: fixture.hits(url),
-          document };
+        const finalUrl = await page.url(), destination = new URL(finalUrl);
+        const blocked = ['chrome-extension:', 'moz-extension:'].includes(destination.protocol) &&
+          destination.pathname === '/blocked.html';
+        return { url, finalUrl, blocked, requests: fixture.hits(url), document: blocked ? null : document };
       } finally { await close(page); }
     };
     try {
@@ -63,6 +65,12 @@ export const urlSerializationScenarios = [{
         const observed = { name: phase.name, target: phase.target, expectedFilter: phase.filter, visits: [] };
         evidence.phases.push(observed);
         const before = observed.before = await settleDnr(e, [phase.filter]);
+        if (phase.name === 'protected-exclusions') {
+          const domains = before.dnr[0].condition.excludedRequestDomains;
+          for (const domain of [PROTECTED_SERIALIZATION_HOST, PROTECTED_SERIALIZATION_HOST + '.']) {
+            assert.ok(domains.includes(domain), 'native installed exclusion: ' + domain);
+          }
+        }
         for (const [index, row] of phase.rows.entries()) {
           const url = uri(row, phase.name, 'armed', index);
           const model = await options.evaluate(async ({ url, target }) => {

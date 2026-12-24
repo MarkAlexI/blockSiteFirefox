@@ -271,6 +271,7 @@ export class ExtensionHarness {
       installation: this.config.installation, signedInput: Boolean(process.env.BD_SIGNED_XPI) };
     this.proxy = await createFixtureProxy({ root: this.root,
       html: url => this.config.fixtureHtml?.(url) ?? (frameFixtureHtml(url.href) || HTML), verifyUrl: VERIFY_URL,
+      allowFixtureHttpUrl: url => this.config.fixtureHttpUrl?.(url) === true,
       expectedPayload: { key: TEST_KEY, version: this.manifest.version },
       additionalExpectedPayloads: (this.config.verificationVersions || []).filter(v=>v!==this.manifest.version)
         .map(version=>({key:TEST_KEY,version})),
