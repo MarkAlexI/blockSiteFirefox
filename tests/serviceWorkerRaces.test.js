@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { createExtensionApi, withExtensionEnvironment } from './helpers/extensionTestHarness.js';
 import { getLocalDateKey } from '../rules/dailyLimitManager.js';
@@ -9838,6 +9839,377 @@ test('Empty conflicts: whitelist additions and explicit blacklist repair retain 
     assert.ok(api.dynamicRules.some(rule => rule.condition.urlFilter === '||repaired.example'));
   }, { local: { rules: [empty, keep], activeRuleListId: 'general',
     dailyRuleUsage: { version: 2, date: getLocalDateKey(), usageSeconds: { '873:general': 60 } } }, supportsWindows: false });
+});
+
+// Model an extension update with a fresh worker module and browser-owned state.
+// The same checkout runs on both sides; this is not a packed/store upgrade.
+function updateRecoveryFixture() {
+  return {
+    rules: [
+      makeFocusRule(901, 'general', { blockURL: 'always.example' }),
+      makeDailyLimitRule(902, 'general', { blockURL: 'focus-only.example', minutes: 1 }),
+      makeDailyLimitRule(903, 'general', { blockURL: 'spent.example', minutes: 1 })
+    ],
+    activeRuleListId: 'general',
+    dailyRuleUsage: { version: 2, date: getLocalDateKey(), usageSeconds: { '902:general': 45, '903:general': 60 } }
+  };
+}
+
+function snapshotUpdateState(api) {
+  return structuredClone({
+    local: api.storage.local.data,
+    sync: api.storage.sync.data,
+    dynamicRules: api.dynamicRules,
+    alarms: [...api.alarmValues]
+  });
+}
+
+function updateGuardReasons(api) {
+  return api.dynamicRules.map(rule => [rule.id, new URL(rule.action.redirect.url).searchParams.get('reason')])
+    .sort((a, b) => a[0] - b[0]);
+}
+
+function assertUpdateGuards(api, active) {
+  assert.deepEqual(updateGuardReasons(api), active
+    ? [[901, 'focus'], [902, 'focus'], [903, 'focus']]
+    : [[901, 'always'], [903, 'daily_limit']]);
+}
+
+function assertUpdateDataUnchanged(api, saved, completed) {
+  const { local, sync } = saved;
+  assert.deepEqual(api.storage.local.data.rules, local.rules);
+  assert.equal(api.storage.local.data.activeRuleListId, local.activeRuleListId);
+  assert.deepEqual(api.storage.local.data.dailyRuleUsage, local.dailyRuleUsage);
+  for (const key of ['isPro', 'licenseKey', 'installationDate', 'isLegacyUser']) {
+    assert.equal(api.storage.sync.data.credentials[key], sync.credentials[key], key);
+  }
+  assert.equal(api.storage.local.data.statistics?.successfulFocusSessions ?? 0, completed);
+  assert.equal(api.storage.local.data.statistics?.dailyHistory?.[getLocalDateKey()]?.focusSessions ?? 0, completed);
+  assert.deepEqual((api.storage.local.data.diagnosticEvents || []).filter(event =>
+    event.code?.startsWith('lifecycle_') && event.code.endsWith('_failed')), []);
+  // Lifecycle recovery must not depend on a Popup/Options page being opened.
+  assert.deepEqual(api.createdTabs, []);
+}
+
+async function withUpdatedWorker(saved, callback, { alarmState = 'missing' } = {}) {
+  await withWorker(async worker => {
+    const { api } = worker;
+    assert.equal(api.runtime.onInstalled.listeners.length, 1);
+    await api.runtime.onInstalled.listeners[0]({ reason: 'update', previousVersion: '5.7.11' });
+    assert.equal(api.uninstallUrls.length, 1);
+    assert.equal(api.alarmValues.has('update_scheduled_rules'), true);
+    assert.equal(api.alarmValues.has('check_pro_expiry'), true);
+    await callback(worker);
+  }, {
+    local: saved.local,
+    credentials: saved.sync.credentials,
+    settings: saved.sync.settings,
+    supportsWindows: false,
+    configureApi(api) {
+      // Dynamic rules survive extension updates. One-shot alarms can disappear;
+      // also exercise stale and already-correct native alarm deadlines.
+      api.dynamicRules = structuredClone(saved.dynamicRules);
+      // The generic harness reports an older fixture version by default.
+      const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+      api.runtime.getManifest = () => manifest;
+      if (alarmState !== 'missing') {
+        for (const [name, alarm] of saved.alarms) {
+          const oneShot = ['end_focus_session', 'pomodoro_break_end', 'pomodoro_hardcore_end'].includes(name);
+          api.alarmValues.set(name, {
+            ...alarm,
+            ...(alarmState === 'stale' && oneShot ? { when: alarm.when + 30_000 } : {})
+          });
+        }
+      }
+    }
+  });
+}
+
+for (const [label, duration, credentials, isHardcore, alarmState] of [
+  ['Free 25-minute', 25, { isPro: false, licenseKey: null }, false, 'missing'],
+  ['Pro custom Hardcore', 7, {}, true, 'stale'],
+  ['Pro custom', 11, {}, false, 'retained']
+]) {
+  test(`extension update recovery: ${label} Focus preserves its absolute deadline without UI`, async () => {
+    await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+      let saved;
+      await withWorker(async ({ api, send, alarm }) => {
+        await alarm({ name: 'update_scheduled_rules' });
+        assertUpdateGuards(api, false);
+        assert.equal((await send({ type: 'start_focus_session', duration, isHardcore })).success, true);
+        assertUpdateGuards(api, true);
+        const focus = api.storage.local.data.focusSession;
+        assert.equal(focus.focusEndTime, Date.now() + duration * 60_000);
+        assert.equal(focus.isHardcore, isHardcore);
+        assert.equal(api.alarmValues.get('end_focus_session').when, focus.focusEndTime);
+        saved = snapshotUpdateState(api);
+      }, { credentials, settings: { showNotifications: false }, local: updateRecoveryFixture(), supportsWindows: false });
+
+      clock.set(new Date(clock.now().getTime() + 60_000));
+      await withUpdatedWorker(saved, async ({ api, alarm }) => {
+        const deadline = saved.local.focusSession.focusEndTime;
+        assert.deepEqual(api.storage.local.data.focusSession, saved.local.focusSession);
+        assert.equal(api.alarmValues.get('end_focus_session').when, deadline);
+        assert.deepEqual(api.dynamicRules, saved.dynamicRules);
+        assertUpdateGuards(api, true);
+        assertUpdateDataUnchanged(api, saved, 0);
+        await alarm({ name: 'end_focus_session', scheduledTime: deadline - 30_000 });
+        assert.deepEqual(api.storage.local.data.focusSession, saved.local.focusSession);
+        clock.set(new Date(deadline));
+        await Promise.all([
+          alarm({ name: 'end_focus_session', scheduledTime: deadline }),
+          alarm({ name: 'end_focus_session', scheduledTime: deadline }),
+          alarm({ name: 'update_scheduled_rules' })
+        ]);
+        assert.equal(api.storage.local.data.focusSession.focusActive, false);
+        assert.equal(api.alarmValues.has('end_focus_session'), false);
+        assertUpdateGuards(api, false);
+        assertUpdateDataUnchanged(api, saved, 1);
+      }, { alarmState });
+    });
+  });
+}
+
+test('extension update recovery: Hardcore Pomodoro in work preserves both deadlines and continues once', async () => {
+  await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+    let saved;
+    await withWorker(async ({ api, send }) => {
+      assert.equal((await send({ type: 'start_pomodoro', config: {
+        workMinutes: 1, breakMinutes: 1, rounds: 3, isHardcore: true
+      } })).success, true);
+      assertUpdateGuards(api, true);
+      saved = snapshotUpdateState(api);
+    }, { settings: { showNotifications: false }, local: updateRecoveryFixture(), supportsWindows: false });
+
+    const first = saved.local.pomodoroSession;
+    clock.set(new Date(first.phaseEndTime - 30_000));
+    await withUpdatedWorker(saved, async ({ api, alarm }) => {
+      assert.deepEqual(api.storage.local.data.pomodoroSession, first);
+      assert.deepEqual(api.storage.local.data.focusSession, saved.local.focusSession);
+      assert.equal(api.alarmValues.get('end_focus_session').when, first.phaseEndTime);
+      assert.equal(api.alarmValues.get('pomodoro_hardcore_end').when, first.hardcoreEndTime);
+      assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+      assert.deepEqual(api.dynamicRules, saved.dynamicRules);
+      assertUpdateGuards(api, true);
+      assertUpdateDataUnchanged(api, saved, 0);
+      clock.set(new Date(first.phaseEndTime));
+      await Promise.all([
+        alarm({ name: 'end_focus_session', scheduledTime: first.phaseEndTime }),
+        alarm({ name: 'end_focus_session', scheduledTime: first.phaseEndTime })
+      ]);
+      const rest = structuredClone(api.storage.local.data.pomodoroSession);
+      assert.equal(rest.phase, 'break');
+      assert.equal(rest.completedRounds, 1);
+      assert.equal(rest.phaseEndTime, first.phaseEndTime + 60_000);
+      assert.equal(rest.hardcoreEndTime, first.hardcoreEndTime);
+      assert.equal(api.alarmValues.get('pomodoro_break_end').when, rest.phaseEndTime);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+      clock.set(new Date(rest.phaseEndTime + 500));
+      await Promise.all([
+        alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime }),
+        alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime })
+      ]);
+      const next = structuredClone(api.storage.local.data.pomodoroSession);
+      assert.equal(next.id, first.id);
+      assert.equal(next.phase, 'work');
+      assert.equal(next.completedRounds, 1);
+      assert.equal(next.workStartedAt, rest.phaseEndTime);
+      assert.equal(next.phaseEndTime, rest.phaseEndTime + 60_000);
+      assert.equal(next.hardcoreEndTime, first.hardcoreEndTime);
+      assert.equal(api.alarmValues.get('end_focus_session').when, next.phaseEndTime);
+      assert.equal(api.alarmValues.get('pomodoro_hardcore_end').when, first.hardcoreEndTime);
+      assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+      assertUpdateGuards(api, true);
+      assertUpdateDataUnchanged(api, saved, 1);
+    });
+  });
+});
+
+async function startUpdateBreak(clock, config) {
+  let saved;
+  await withWorker(async ({ api, send, alarm }) => {
+    assert.equal((await send({ type: 'start_pomodoro', config: {
+      workMinutes: 1, breakMinutes: 1, rounds: 3, ...config
+    } })).success, true);
+    const first = api.storage.local.data.pomodoroSession;
+    clock.set(new Date(first.phaseEndTime));
+    await alarm({ name: 'end_focus_session', scheduledTime: first.phaseEndTime });
+    assert.equal(api.storage.local.data.pomodoroSession.phase, 'break');
+    assert.equal(api.storage.local.data.statistics.successfulFocusSessions, 1);
+    assertUpdateGuards(api, false);
+    saved = snapshotUpdateState(api);
+  }, { settings: { showNotifications: false }, local: updateRecoveryFixture(), supportsWindows: false });
+  return saved;
+}
+
+test('extension update recovery: manual Pomodoro survives a break and a second update while ready', async () => {
+  await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+    const saved = await startUpdateBreak(clock, { autoContinue: false });
+    const rest = saved.local.pomodoroSession;
+    let readySaved;
+    clock.set(new Date(rest.phaseEndTime - 30_000));
+    await withUpdatedWorker(saved, async ({ api, alarm }) => {
+      assert.deepEqual(api.storage.local.data.pomodoroSession, rest);
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+      assert.equal(api.alarmValues.get('pomodoro_break_end').when, rest.phaseEndTime);
+      assert.equal(api.alarmValues.has('end_focus_session'), false);
+      assert.deepEqual(api.dynamicRules, saved.dynamicRules);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+      clock.set(new Date(rest.phaseEndTime));
+      await Promise.all([
+        alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime }),
+        alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime })
+      ]);
+      assert.equal(api.storage.local.data.pomodoroSession.phase, 'ready');
+      assert.equal(api.storage.local.data.pomodoroSession.completedRounds, 1);
+      assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+      readySaved = snapshotUpdateState(api);
+    }, { alarmState: 'stale' });
+    clock.set(new Date(rest.phaseEndTime + 120_000));
+    await withUpdatedWorker(readySaved, async ({ api, alarm }) => {
+      await alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime });
+      assert.deepEqual(api.storage.local.data.pomodoroSession, readySaved.local.pomodoroSession);
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+      assert.equal(api.alarmValues.has('end_focus_session'), false);
+      assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+    });
+  });
+});
+
+for (const [lateness, resumes] of [[500, true], [60_000, true], [60_001, false]]) {
+  test(`extension update recovery: automatic Pomodoro break overdue by ${lateness} ms`, async () => {
+    await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+      const saved = await startUpdateBreak(clock, { autoContinue: true });
+      const rest = saved.local.pomodoroSession;
+      clock.set(new Date(rest.phaseEndTime + lateness));
+      await withUpdatedWorker(saved, async ({ api, alarm }) => {
+        const next = structuredClone(api.storage.local.data.pomodoroSession);
+        assert.equal(next.id, rest.id);
+        assert.equal(next.completedRounds, 1);
+        assert.equal(next.phase, resumes ? 'work' : 'ready');
+        assert.equal(api.storage.local.data.focusSession.focusActive, resumes);
+        if (resumes) {
+          assert.equal(next.phaseEndTime, Date.now() + 60_000);
+          assert.equal(api.alarmValues.get('end_focus_session').when, next.phaseEndTime);
+        } else {
+          assert.equal(next.phaseEndTime, 0);
+          assert.equal(api.alarmValues.has('end_focus_session'), false);
+        }
+        assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+        assertUpdateGuards(api, resumes);
+        assertUpdateDataUnchanged(api, saved, 1);
+        await Promise.all([
+          alarm({ name: 'pomodoro_break_end', scheduledTime: rest.phaseEndTime }),
+          alarm({ name: 'update_scheduled_rules' })
+        ]);
+        assert.deepEqual(api.storage.local.data.pomodoroSession, next);
+        assertUpdateDataUnchanged(api, saved, 1);
+      });
+    });
+  });
+}
+
+for (const [lateness, resumes] of [[500, true], [60_001, false]]) {
+  test(`extension update recovery: Hardcore break overdue by ${lateness} ms keeps the fixed lock`, async () => {
+    await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+      const saved = await startUpdateBreak(clock, { isHardcore: true });
+      const rest = saved.local.pomodoroSession;
+      clock.set(new Date(rest.phaseEndTime + lateness));
+      await withUpdatedWorker(saved, async ({ api, alarm }) => {
+        const next = structuredClone(api.storage.local.data.pomodoroSession);
+        assert.equal(next.id, rest.id);
+        assert.equal(next.completedRounds, 1);
+        assert.equal(next.phase, resumes ? 'work' : 'ready');
+        assert.equal(next.hardcoreEndTime, rest.hardcoreEndTime);
+        assert.equal(api.alarmValues.get('pomodoro_hardcore_end').when, rest.hardcoreEndTime);
+        assert.equal(api.storage.local.data.focusSession.focusActive, resumes);
+        if (resumes) {
+          assert.equal(next.workStartedAt, rest.phaseEndTime);
+          assert.equal(next.phaseEndTime, rest.phaseEndTime + 60_000);
+          assert.equal(api.alarmValues.get('end_focus_session').when, next.phaseEndTime);
+        } else {
+          assert.equal(next.phaseEndTime, 0);
+          assert.equal(api.alarmValues.has('end_focus_session'), false);
+        }
+        assert.equal(api.alarmValues.has('pomodoro_break_end'), false);
+        assertUpdateGuards(api, resumes);
+        assertUpdateDataUnchanged(api, saved, 1);
+        // Once the fixed lock deadline passes, do not replay a third round.
+        clock.set(new Date(rest.hardcoreEndTime));
+        await Promise.all([
+          alarm({ name: 'pomodoro_hardcore_end', scheduledTime: rest.hardcoreEndTime }),
+          alarm({ name: 'update_scheduled_rules' })
+        ]);
+        assert.equal(api.storage.local.data.pomodoroSession, null);
+        assert.equal(api.storage.local.data.focusSession.focusActive, false);
+        assert.equal(api.alarmValues.has('pomodoro_hardcore_end'), false);
+        assertUpdateGuards(api, false);
+        assertUpdateDataUnchanged(api, saved, resumes ? 2 : 1);
+      });
+    });
+  });
+}
+
+test('extension update recovery: overdue Free Focus completes without waiting for a page or alarm', async () => {
+  await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+    let saved;
+    await withWorker(async ({ api, send }) => {
+      assert.equal((await send({ type: 'start_focus_session', duration: 25 })).success, true);
+      assertUpdateGuards(api, true);
+      saved = snapshotUpdateState(api);
+    }, { credentials: { isPro: false, licenseKey: null }, settings: { showNotifications: false },
+      local: updateRecoveryFixture(), supportsWindows: false });
+    const deadline = saved.local.focusSession.focusEndTime;
+    clock.set(new Date(deadline + 1000));
+    await withUpdatedWorker(saved, async ({ api, alarm }) => {
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+      assert.equal(api.alarmValues.has('end_focus_session'), false);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+      await Promise.all([
+        alarm({ name: 'end_focus_session', scheduledTime: deadline }),
+        alarm({ name: 'update_scheduled_rules' })
+      ]);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+    });
+  });
+});
+
+test('extension update recovery: expired Hardcore work does not replay missed rounds', async () => {
+  await withControlledClock(new Date(2026, 10, 20, 9), async clock => {
+    let saved;
+    await withWorker(async ({ api, send }) => {
+      assert.equal((await send({ type: 'start_pomodoro', config: {
+        workMinutes: 1, breakMinutes: 1, rounds: 3, isHardcore: true
+      } })).success, true);
+      assertUpdateGuards(api, true);
+      saved = snapshotUpdateState(api);
+    }, { settings: { showNotifications: false }, local: updateRecoveryFixture(), supportsWindows: false });
+    const first = saved.local.pomodoroSession;
+    clock.set(new Date(first.hardcoreEndTime + 1_000));
+    await withUpdatedWorker(saved, async ({ api, alarm }) => {
+      assert.equal(api.storage.local.data.pomodoroSession, null);
+      assert.equal(api.storage.local.data.focusSession.focusActive, false);
+      for (const name of ['end_focus_session', 'pomodoro_break_end', 'pomodoro_hardcore_end']) {
+        assert.equal(api.alarmValues.has(name), false, name);
+      }
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+      await Promise.all([
+        alarm({ name: 'end_focus_session', scheduledTime: first.phaseEndTime }),
+        alarm({ name: 'pomodoro_hardcore_end', scheduledTime: first.hardcoreEndTime }),
+        alarm({ name: 'update_scheduled_rules' })
+      ]);
+      assert.equal(api.storage.local.data.pomodoroSession, null);
+      assertUpdateGuards(api, false);
+      assertUpdateDataUnchanged(api, saved, 1);
+    });
+  });
 });
 
 // Pomodoro runs through the real worker, its shared mutation queue and DNR builder.
