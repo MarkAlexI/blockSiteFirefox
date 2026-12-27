@@ -178,7 +178,7 @@ for (const mode of ['blacklist', 'whitelist']) {
 
 test('a vanished SPA tab returns tab_unavailable without redirecting another tab', async () => {
   const enforcer = createSpaNavigationEnforcer({
-    tabsApi: { get: async () => { throw new Error('No tab'); }, update: async () => assert.fail('unexpected redirect') },
+    tabsApi: { get: async id => { throw new Error(`Invalid tab ID: ${id}`); }, update: async () => assert.fail('unexpected redirect') },
     resolveNavigation: async () => ({ redirectUrl: 'extension://test/blocked.html' })
   });
   assert.equal((await enforcer.enforce(7, 'https://blocked.example/')).status, 'tab_unavailable');

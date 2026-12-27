@@ -47,6 +47,7 @@ function createHarness({
       logger
     }),
     tab,
+    tabsApi,
     updates,
     logs
   };
@@ -137,4 +138,69 @@ test('debug messages describe fixed outcomes without including visited URLs', as
   assert.match(output, /URL change observed/);
   assert.match(output, /Active rule applied/);
   assert.doesNotMatch(output, /youtube|shorts|https?:\/\//i);
+});
+
+
+for (const message of ['Invalid tab ID: 7', 'No tab with id: 7.']) {
+  test('a missing tab after the final redirect check is a benign outcome: ' + message, async () => {
+    const harness = createHarness();
+    const url = harness.tab.url;
+    let reads = 0, writes = 0;
+    harness.tabsApi.get = async () => {
+      if (++reads === 1) return { ...harness.tab };
+      throw new Error(message);
+    };
+    harness.tabsApi.update = async () => { writes++; throw new Error(message); };
+    assert.deepEqual(await harness.enforcer.enforce(7, url), { status: 'tab_unavailable' });
+    assert.equal(reads, 2);
+    assert.equal(writes, 1);
+  });
+}
+
+for (const kind of ['changed-url', 'pending-url', 'invalidated']) {
+  test('an obsolete rejected SPA attempt is not retried: ' + kind, async () => {
+    const harness = createHarness();
+    const url = harness.tab.url;
+    let writes = 0;
+    harness.tabsApi.update = async () => {
+      writes++;
+      if (kind === 'changed-url') harness.tab.url = 'https://allowed.example/';
+      if (kind === 'pending-url') harness.tab.pendingUrl = 'https://allowed.example/';
+      if (kind === 'invalidated') harness.enforcer.invalidate(7);
+      throw new Error('Navigation refused');
+    };
+    assert.deepEqual(await harness.enforcer.enforce(7, url),
+      { status: kind === 'invalidated' ? 'superseded' : 'stale_url' });
+    assert.equal(writes, 1);
+  });
+}
+
+for (const kind of ['same-url', 'read-denied', 'different-tab-id', 'url-unavailable']) {
+  test('a real redirect refusal is not hidden by ambiguous tab state: ' + kind, async () => {
+    const harness = createHarness();
+    const url = harness.tab.url;
+    const failure = new Error('Navigation refused');
+    let reads = 0, writes = 0;
+    harness.tabsApi.get = async () => {
+      if (++reads === 1) return { ...harness.tab };
+      if (kind === 'read-denied') throw new Error('Permission denied');
+      if (kind === 'different-tab-id') throw new Error('Invalid tab ID: 8');
+      if (kind === 'url-unavailable') return { id: 7 };
+      return { ...harness.tab };
+    };
+    harness.tabsApi.update = async () => { writes++; throw failure; };
+    await assert.rejects(harness.enforcer.enforce(7, url), error => error === failure);
+    assert.equal(writes, 1);
+    assert.equal(reads, 2);
+  });
+}
+
+test('an initial missing tab is benign but an unrelated native read failure is reported', async () => {
+  const harness = createHarness();
+  harness.tabsApi.get = async () => { throw new Error('Invalid tab ID: 7'); };
+  assert.deepEqual(await harness.enforcer.enforce(7, harness.tab.url), { status: 'tab_unavailable' });
+  const failure = new Error('Permission denied');
+  harness.tabsApi.get = async () => { throw failure; };
+  await assert.rejects(harness.enforcer.enforce(7, harness.tab.url), error => error === failure);
+  assert.deepEqual(harness.updates, []);
 });

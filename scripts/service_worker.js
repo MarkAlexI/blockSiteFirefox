@@ -1651,23 +1651,32 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   // Capture a new navigation before async work. The committed URL can still
   // name the old redirect page, and Firefox exposes no pendingUrl.
   if (changeInfo.status === 'loading') redirectNavigationTokens.set(tabId, {});
-  return runAsyncHandler(ASYNC_HANDLER_OPERATIONS.TAB_UPDATED, async () => {
+  return runAsyncHandler(ASYNC_HANDLER_OPERATIONS.TAB_UPDATED, async setPhase => {
     // Queue the captured boundary before any asynchronous navigation checks.
     // A later load-complete event must not replace its owner while Whitelist
     // inspection waits. The tracker itself waits for initialized rule state.
     const accounting = tab.active && (changeInfo.url || (changeInfo.status === 'complete' && tab.url))
-      ? runAsyncHandler(ASYNC_HANDLER_OPERATIONS.TAB_UPDATED, () => dailyLimitTracker.sample(
-        changeInfo.url ? 'tab_url_changed' : 'tab_load_complete', observedAt, { ...tab, url: changeInfo.url || tab.url }))
+      ? runAsyncHandler(ASYNC_HANDLER_OPERATIONS.TAB_UPDATED, samplePhase => {
+        samplePhase('daily_limit');
+        return dailyLimitTracker.sample(changeInfo.url ? 'tab_url_changed' : 'tab_load_complete',
+          observedAt, { ...tab, url: changeInfo.url || tab.url });
+      })
       : Promise.resolve();
-    if (changeInfo.status === 'complete' && tab.url) await redirectNavigationGuard.completed(tabId, tab.url);
+    if (changeInfo.status === 'complete' && tab.url) {
+      setPhase('redirect_completion');
+      await redirectNavigationGuard.completed(tabId, tab.url);
+    }
     if (changeInfo.url) {
+      setPhase('focus_whitelist');
       const handledByWhitelistFocus = await enforceFocusWhitelist(tabId, changeInfo.url);
       let spaOutcome = 'whitelist_focus';
       if (!handledByWhitelistFocus) {
+        setPhase('spa');
         const result = await spaNavigationEnforcer.enforce(tabId, changeInfo.url);
         spaOutcome = result.status;
       }
       await recordSpaNavigationDiagnostic(spaOutcome);
+      setPhase('daily_limit');
       const sample = await accounting;
       // Startup migration can invalidate the first context while resolving
       // this event. Retry that boundary once after reconciliation, retaining
@@ -1678,6 +1687,7 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }
     if (changeInfo.status === 'complete' && tab.url) {
       await accounting;
+      setPhase('blocked_page');
       await trackBlockedPage(tab.url);
     }
   });
@@ -1686,6 +1696,7 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 browser.tabs.onRemoved?.addListener(tabId => {
   navigationEventTokens.delete(tabId);
   redirectNavigationTokens.delete(tabId);
+  spaNavigationEnforcer.invalidate(tabId);
   void redirectNavigationGuard.removed(tabId).catch(error => logger.info('Redirect tab cleanup failed:', error));
 });
 

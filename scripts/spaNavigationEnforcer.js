@@ -3,6 +3,13 @@ const NOOP_LOGGER = Object.freeze({
   info() {}
 });
 
+// Match only the native absent-tab errors for this exact ID. Other API
+// refusals (permissions, browser state, etc.) must remain observable.
+function isMissingTab(error, tabId) {
+  return error?.message === `No tab with id: ${tabId}.` ||
+    error?.message === `Invalid tab ID: ${tabId}`;
+}
+
 /**
  * Re-applies the active DNR navigation decision after a same-document URL
  * change. A fresh tab read prevents a delayed async result from redirecting a
@@ -50,7 +57,8 @@ export function createSpaNavigationEnforcer({
       let currentTab;
       try {
         currentTab = await tabsApi.get(tabId);
-      } catch {
+      } catch (error) {
+        if (!isMissingTab(error, tabId)) throw error;
         logger.log('SPA navigation: Tab is no longer available.');
         return { status: 'tab_unavailable' };
       }
@@ -68,7 +76,30 @@ export function createSpaNavigationEnforcer({
         return { status: 'skipped_destination' };
       }
 
-      await tabsApi.update(tabId, { url: resolution.redirectUrl });
+      try {
+        await tabsApi.update(tabId, { url: resolution.redirectUrl });
+      } catch (error) {
+        // The native update can race tab removal or a new navigation even
+        // after the final read. Never retry a write against a newer document.
+        if (pendingChecks.get(tabId) !== token) return { status: 'superseded' };
+
+        let latestTab;
+        try {
+          latestTab = await tabsApi.get(tabId);
+        } catch (readError) {
+          if (pendingChecks.get(tabId) !== token) return { status: 'superseded' };
+          if (isMissingTab(readError, tabId)) return { status: 'tab_unavailable' };
+          // An inconclusive read must not replace or suppress the real failure.
+          throw error;
+        }
+        if (pendingChecks.get(tabId) !== token) return { status: 'superseded' };
+        if (
+          (typeof latestTab?.url === 'string' && latestTab.url !== observedUrl) ||
+          (typeof latestTab?.pendingUrl === 'string' && latestTab.pendingUrl !== '' &&
+            latestTab.pendingUrl !== observedUrl)
+        ) return { status: 'stale_url' };
+        throw error;
+      }
       logger.log('SPA navigation: Active rule applied.');
       return { status: 'redirected' };
     } finally {

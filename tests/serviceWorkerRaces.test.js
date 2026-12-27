@@ -386,6 +386,7 @@ async function withWorker(callback, {
   api.tabs.onUpdated = createEvent();
   api.tabs.onActivated = createEvent();
   api.tabs.onCreated = createEvent();
+  api.tabs.onRemoved = createEvent();
   api.tabs.get = async id => api.tabs.values.find(tab => tab.id === id) || { id };
   api.contextMenuPresent = false;
   api.contextMenuDetails = null;
@@ -11060,4 +11061,70 @@ test('a closed redirect response channel cannot cause an unhandled failure or co
     for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(records, []);
   });
+});
+
+
+for (const outcome of ['closed', 'live-denied', 'read-denied', 'superseded', 'removed-event']) {
+  test('SPA native update race preserves blocking state and classifies failure: ' + outcome, async () => {
+    const url = 'https://restricted.example/feed';
+    await withWorker(async ({ api, alarm }) => {
+      await alarm({ name: 'update_scheduled_rules' });
+      const rules = structuredClone(api.storage.local.data.rules);
+      const before = structuredClone(api.dynamicRules);
+      const usage = structuredClone(api.storage.local.data.dailyRuleUsage);
+      const tab = { id: 9001, url, active: false, status: 'loading', windowId: 1 };
+      api.tabs.values = [tab];
+      const get = api.tabs.get.bind(api.tabs);
+      let attempts = 0, after = false;
+      api.tabs.get = async id => {
+        if (after && outcome === 'closed') throw new Error('Invalid tab ID: 9001');
+        if (after && outcome === 'read-denied') throw new Error('Permission denied');
+        return get(id);
+      };
+      api.tabs.update = async () => {
+        attempts++;
+        after = true;
+        if (outcome === 'closed' || outcome === 'removed-event') api.tabs.values = [];
+        if (outcome === 'removed-event') await api.tabs.onRemoved.listeners[0](9001);
+        if (outcome === 'superseded') tab.url = 'https://allowed.example/';
+        throw new Error('Native update refused https://private.invalid/');
+      };
+      await withMutedErrors(() => api.tabs.onUpdated.listeners[0](9001, { url }, { ...tab }));
+      assert.equal(attempts, 1);
+      assert.deepEqual(api.dynamicRules, before);
+      assert.deepEqual(api.storage.local.data.rules, rules);
+      assert.deepEqual(api.storage.local.data.dailyRuleUsage, usage);
+      const errors = Object.values(api.storage.local.data.telemetryBuckets || {})
+        .flatMap(bucket => bucket.errors || []).filter(e => e.operation === 'tab_updated');
+      assert.deepEqual(errors.map(e => [e.fingerprint,e.count]),
+        ['live-denied','read-denied'].includes(outcome)
+          ? [['worker:tab_updated_spa_failed:tab_updated:error',1]] : []);
+      assert.doesNotMatch(JSON.stringify(errors), /private|restricted|9001/);
+    }, { local: { activeRuleListId: 'general', rules: [makeFocusRule(901,'general',{blockURL:'restricted.example'})],
+      telemetryConsent: { version: 1, enabled: true, decidedAt: 1 } }, supportsWindows: false });
+  });
+}
+
+test('DNR getDynamicRules rejection preserves native rules and existing consent-aware recovery', async () => {
+  const original = makeFocusRule(901, 'general', { blockURL: 'keep.example' });
+  await withWorker(async ({ api, alarm }) => {
+    await alarm({ name: 'update_scheduled_rules' });
+    const before = structuredClone(api.dynamicRules);
+    assert.deepEqual(before.map(r => r.id), [901]);
+    const get = api.declarativeNetRequest.getDynamicRules;
+    const updateCount = api.dnrUpdates.length;
+    api.declarativeNetRequest.getDynamicRules = async () => { throw new Error('An unexpected error occurred'); };
+    await alarm({ name: 'update_scheduled_rules' });
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.deepEqual(api.dynamicRules, before);
+    assert.equal(api.dnrUpdates.length, updateCount);
+    assert.deepEqual(api.storage.local.data.rules, [original]);
+    const errors = Object.values(api.storage.local.data.telemetryBuckets || {}).flatMap(b => b.errors || []);
+    assert.equal(errors.find(e => e.fingerprint === 'dnr:sync_rules_read_failed:update_dynamic_rules:error')?.count, 1);
+    api.declarativeNetRequest.getDynamicRules = get;
+    await alarm({ name: 'update_scheduled_rules' });
+    assert.equal(api.storage.local.data.diagnosticState.dnrSyncHealth.active, false);
+    assert.deepEqual(api.dynamicRules, before);
+  }, { local: { activeRuleListId: 'general', rules: [original],
+    telemetryConsent: { version: 1, enabled: true, decidedAt: 1 } }, supportsWindows: false });
 });

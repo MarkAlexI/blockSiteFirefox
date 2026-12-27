@@ -106,3 +106,23 @@ test('service worker event listeners do not expose rejected async handlers', asy
     assert.match(source, new RegExp(`ASYNC_HANDLER_OPERATIONS\\.${operation}`));
   }
 });
+
+
+test('tab update diagnostics use only fixed phases and retain the existing operation', async () => {
+  const recorded = [];
+  const run = createAsyncHandlerBoundary({ recordError: error => recorded.push(error),
+    logger: { error() {}, info() {} } });
+  for (const phase of ['daily_limit', 'redirect_completion', 'focus_whitelist', 'spa', 'blocked_page']) {
+    await run('tab_updated', setPhase => {
+      setPhase(phase);
+      throw new TypeError('https://private.invalid/ secret@example.invalid');
+    });
+  }
+  assert.deepEqual(recorded.map(e => [e.code,e.operation,e.errorName]),
+    ['daily_limit','redirect_completion','focus_whitelist','spa','blocked_page']
+      .map(phase => ['tab_updated_' + phase + '_failed', 'tab_updated','TypeError']));
+  assert.doesNotMatch(JSON.stringify(recorded), /private|secret/);
+  await run('tab_updated', setPhase => { setPhase('secret_website'); throw new Error('failure'); });
+  await run('startup', setPhase => { setPhase('spa'); throw new Error('failure'); });
+  assert.deepEqual(recorded.slice(-2).map(e => e.code), ['async_handler_failed','async_handler_failed']);
+});

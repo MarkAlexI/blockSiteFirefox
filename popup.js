@@ -33,6 +33,7 @@ import {
 import { installPageErrorReporter } from './telemetry/pageErrorReporter.js';
 import { initFeedbackPrompt } from './feedback/feedbackPrompt.js';
 import { StatisticsManager } from './pro/statisticsManager.js';
+import { openInstallPage } from './utils/createInstallURL.js';
 
 installPageErrorReporter('popup');
 
@@ -235,21 +236,25 @@ class PopupPage {
       (t('prorequired') || 'Pro mode required');
   }
   
-  openOptionsPage() {
-    const closePopup = () => {
+  async openOptionsPage() {
+    if (this.optionsPageOpening) return;
+    this.optionsPageOpening = true;
+    try {
+      // Firefox browser.* APIs return promises and do not accept callbacks.
+      // Retry only through the existing explicit settings action.
+      await openInstallPage({
+        runtimeApi: browser.runtime,
+        tabsApi: browser.tabs,
+        step: (_phase, task) => task()
+      });
       setTimeout(() => {
+        this.optionsPageOpening = false;
         window.close();
       }, 100);
-    };
-    
-    if (browser.runtime.openOptionsPage) {
-      browser.runtime.openOptionsPage(() => {
-        closePopup();
-      });
-    } else {
-      browser.tabs.create({ url: browser.runtime.getURL('options/options.html') }, () => {
-        closePopup();
-      });
+    } catch (error) {
+      this.optionsPageOpening = false;
+      this.logger.error('Error opening Options page:', error);
+      customAlert(t('errorloadingsettings'));
     }
   }
   

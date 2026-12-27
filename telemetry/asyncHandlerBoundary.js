@@ -22,6 +22,9 @@ export const ASYNC_HANDLER_OPERATIONS = Object.freeze({
 });
 
 const ALLOWED_OPERATIONS = new Set(Object.values(ASYNC_HANDLER_OPERATIONS));
+const TAB_UPDATED_PHASES = new Set([
+  'daily_limit', 'redirect_completion', 'focus_whitelist', 'spa', 'blocked_page'
+]);
 
 export function createAsyncHandlerBoundary({ recordError, logger = console } = {}) {
   if (typeof recordError !== 'function') {
@@ -36,14 +39,20 @@ export function createAsyncHandlerBoundary({ recordError, logger = console } = {
       throw new TypeError('Async handler boundary requires a function');
     }
 
+    // Phases are chosen in the worker, never from a URL or native error text.
+    let phase = null;
+    const setPhase = value => {
+      phase = operation === ASYNC_HANDLER_OPERATIONS.TAB_UPDATED &&
+        TAB_UPDATED_PHASES.has(value) ? value : null;
+    };
     try {
-      return await handler();
+      return await handler(setPhase);
     } catch (error) {
       logger.error(`Async handler failed (${operation}):`, error);
       try {
         await recordError({
           source: 'worker',
-          code: 'async_handler_failed',
+          code: phase ? `tab_updated_${phase}_failed` : 'async_handler_failed',
           operation,
           errorName: error?.name || 'Error'
         });

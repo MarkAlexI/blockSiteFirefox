@@ -1,4 +1,4 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.12**
+# Firefox Desktop E2E - BlockDistraction **5.7.13**
 
 ## Standalone listener lifecycle diagnostic (Mozilla Bug 2087790)
 
