@@ -1945,12 +1945,22 @@ and [runtime.onStartup](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons
 ## FQDN ports and native URL serialization (136)
 
 Scenario 136 compares the packaged production compiler and JS matcher with
-actual native DNR navigation for six filters and twenty-nine declared cases:
-domain-label boundaries, DNS trailing dots, literal paths, `%2F`, `%252F`
-and protected-domain DNR exclusions. Every case first reaches real HTTP with
-no Basic rule. Armed rows require fourteen blocks before HTTP and fifteen
-fresh HTTP/DOM identities. Six removal controls must reach HTTP again; exact
+actual native DNR navigation for nine filters and forty-four declared cases:
+domain-label boundaries, DNS trailing dots, literal paths, `%2F`, `%252F`,
+encoded question/hash paths, an encoded query-value partial filter and
+protected-domain DNR exclusions. Every case first reaches real HTTP with no
+Basic rule. Armed rows require nineteen blocks before HTTP and twenty-five fresh
+HTTP/DOM identities. Nine removal controls must reach HTTP again; exact
 inactive 123417/43991 ms budgets remain.
+
+Encoded question and hash data stay in the path. The literal query and
+fragment controls keep their different structure; fragment text is excluded
+from the HTTP receipt but retained in the browser URL. The query-value phase
+uses the established partial-filter syntax (not a normal URL rule, whose
+query is discarded). Bare query separators, double escapes, and a different
+parameter position are independent negative controls. The marker is added
+without re-encoding other query data. HTTP URL and Chromium raw request-target
+receipts must retain the escapes; native readback and budget guards remain.
 
 Firefox uses its existing loopback HTTP proxy, including the reserved fixture
 namespace's trailing-dot spelling. Chromium uses a real loopback HTTP server

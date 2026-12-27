@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { PROTECTED_SERIALIZATION_HOSTS, PROTECTED_SERIALIZATION_PATH } from './url-serialization-evidence.mjs';
+import { PROTECTED_SERIALIZATION_HOSTS, PROTECTED_SERIALIZATION_PATH, serializationRequestUrl } from './url-serialization-evidence.mjs';
 
 const escape = value => value.replace(/[&<>\"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
 export function serializationHtml(url, id) {
@@ -34,7 +34,7 @@ export async function createSerializationFixture(e, token = null) {
     };
     return { port: e.proxy.port, documents,
       get requests() { return e.events.filter(event => ownsSerializationUrl(new URL(event.url))); },
-      hits(url) { return e.events.filter(event => event.url === url)
+      hits(url) { return e.events.filter(event => event.url === serializationRequestUrl(url))
         .map(event => ({ ...event, id: documents.find(document => document.url === event.url)?.id })); },
       close: async () => { e.config.fixtureHtml = previous; e.config.fixtureHttpUrl = previousHttp; } };
   }
@@ -53,7 +53,7 @@ export async function createSerializationFixture(e, token = null) {
     owns: url => ownsSerializationUrl(url) && url.port === String(port) &&
       (!ownsProtectedSerializationUrl(url) || (token !== null &&
         url.searchParams.get('qa136')?.startsWith(token + '-'))),
-    hits: url => requests.filter(request => request.url === url),
+    hits: url => requests.filter(request => request.url === serializationRequestUrl(url)),
     async close() { e.navigationFixture = previous; server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); } };
   e.navigationFixture = fixture;
   return fixture;
