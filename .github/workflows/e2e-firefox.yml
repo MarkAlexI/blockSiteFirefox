@@ -86,7 +86,7 @@ jobs:
           with Path(os.environ['GITHUB_ENV']).open('a') as env:
               env.write(f'BD_EXTENSION_PATH={target}\n')
           PY
-      - name: Prepare both pinned previous-version runtimes
+      - name: Prepare pinned previous-version runtimes
         if: matrix.group == 'upgrade'
         timeout-minutes: 2
         run: node e2e/prepare-upgrade-baseline.mjs

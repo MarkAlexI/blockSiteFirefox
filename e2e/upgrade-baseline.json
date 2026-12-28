@@ -14,5 +14,14 @@
     "packageTool": "tools/package-amo.js",
     "packageArgs": [],
     "archiveSuffix": "-amo.zip"
+  },
+  {
+    "repository": "MarkAlexI/blockSiteFirefox",
+    "commit": "6faea2d3a71d82256eca2c50cc504125c089d60b",
+    "fromVersion": "5.7.12",
+    "packageTool": "tools/package-amo.js",
+    "packageArgs": [],
+    "archiveSuffix": "-amo.zip",
+    "flow": "passive"
   }
 ]

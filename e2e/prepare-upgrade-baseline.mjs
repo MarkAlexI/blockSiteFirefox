@@ -21,6 +21,9 @@ for(const config of baselineConfigs) {
 }
 Object.freeze(baselineConfigs);
 export const baselineConfig = baselineConfigs[0];
+export const retainedViewBaselines=Object.freeze(baselineConfigs.filter(config=>config.flow!=='passive'));
+export const passiveUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive');
+assert.ok(passiveUpgradeBaseline,'a pinned passive upgrade baseline is required');
 
 export async function withPreviousCheckout(repository,source,commit,action) {
   assert.match(commit,/^[0-9a-f]{40}$/,'an immutable previous commit is required');

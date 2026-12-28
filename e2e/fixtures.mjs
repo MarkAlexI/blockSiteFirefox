@@ -457,7 +457,7 @@ export class ExtensionHarness {
     return new Page(this,context);
   }
 
-  async installUpdatedRuntime(source) {
+  async installUpdatedRuntime(source,{deferProbe=false}={}) {
     assert.equal(this.config.installation,'persistent','version update requires a persistent installation');
     const files=await collectRuntime(source);
     const manifest=JSON.parse(Buffer.from(files['manifest.json']).toString());
@@ -467,7 +467,7 @@ export class ExtensionHarness {
     await writeFile(filename,zipSync(files));
     assert.equal(await this.driver.installAddon(filename,false),this.id);
     this.manifest=manifest;this.options=[];
-    this.probe=await this.newPage(`${this.baseUrl}/index.html`);
+    this.probe=deferProbe?null:await this.newPage(`${this.baseUrl}/index.html`);
   }
 
   async seed({ pro = true, legacy = false, rules = [], usage = {}, active = 'general', pending = [], rawUsage = null, retainedKey = false, focus = null } = {}) {

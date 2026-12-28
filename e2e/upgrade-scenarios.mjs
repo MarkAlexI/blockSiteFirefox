@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import firefox from 'selenium-webdriver/firefox.js';
 import { expectedVersion } from './target-version.mjs';
-import { baselineConfigs,readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
+import { retainedViewBaselines,passiveUpgradeBaseline,readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
+import { passiveUrls, passiveSnapshot, runPassiveUpgrade } from './passive-upgrade.mjs';
 import { runVersionUpgrade, upgradeTimezone } from './version-upgrade.mjs';
 import { installUpgradeObserver, readUpgradeObserver, removeUpgradeObserver, firefoxUpgradeIdentity } from './upgrade-probes.mjs';
 import { installSoundObservation,readSoundObservation } from './sound-observation.mjs';
@@ -15,7 +16,7 @@ const parent=async(e,fn,arg)=>{
   try{return await e.driver.executeScript(fn,arg);}finally{await e.driver.setContext(firefox.Context.CONTENT);}
 };
 
-export const upgradeScenarios=baselineConfigs.map((baseline,index)=>({
+export const upgradeScenarios=retainedViewBaselines.map((baseline,index)=>({
   id:index===0?'67':`67-${baseline.fromVersion}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:120000,
   title:`native ${baseline.fromVersion} to current version update preserves paid state, Focus and spent Daily Limit`,
   prepare:async e=>{
@@ -74,3 +75,50 @@ export const upgradeScenarios=baselineConfigs.map((baseline,index)=>({
     },{completion:natural?'alarm':'stop'});
   }
 }));
+
+for(const kind of ['free-focus','pro-pomodoro'])upgradeScenarios.push({
+  id:`67-passive-${kind}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:120000,
+  title:`native 5.7.12 update: first HTTP before any extension view (${kind})`,
+  prepare:async e=>{
+    assert.ok(!process.env.BD_SIGNED_XPI,'this development-package update scenario requires both unsigned runtime packages');
+    e.upgradeBaseline=await readUpgradeBaseline(undefined,passiveUpgradeBaseline);
+    e.config.extensionSource=e.upgradeBaseline.runtime;e.config.expectedVersion=passiveUpgradeBaseline.fromVersion;
+    e.config.verificationVersions=[passiveUpgradeBaseline.fromVersion,expectedVersion];
+    e.timezone=upgradeTimezone();
+  },
+  run:async e=>{
+    const current=path.resolve(process.env.BD_EXTENSION_PATH||fileURLToPath(new URL('..',import.meta.url)));
+    await runPassiveUpgrade(e,{
+      urls:passiveUrls(),blockedBase:e.baseUrl,requests:()=>e.events,
+      navigate:(keeper,url)=>keeper.goto(url),
+      url:async keeper=>{
+        const {contexts}=await e.command('browsingContext.getTree',{root:keeper.context,maxDepth:0});
+        assert.equal(contexts.length,1);return contexts[0].url;
+      },
+      identity:()=>parent(e,firefoxUpgradeIdentity,e.id),
+      closeViews:async keeper=>{
+        await e.keepOnlyTab(keeper);
+        assert.deepEqual(await e.driver.getAllWindowHandles(),[keeper.context]);
+        e.probe=null;e.options=[];
+      },
+      installObserver:()=>parent(e,installUpgradeObserver,e.id),
+      update:()=>e.installUpdatedRuntime(current,{deferProbe:true}),
+      events:()=>parent(e,readUpgradeObserver),
+      removeObserver:()=>parent(e,removeUpgradeObserver),
+      assertNoViews:async keeper=>{
+        const {contexts}=await e.command('browsingContext.getTree',{maxDepth:0});
+        assert.deepEqual(contexts.map(c=>[c.context,c.url]),[[keeper.context,'about:blank']]);
+        return contexts.map(c=>c.url);
+      },
+      // Only after actual HTTP navigation, acquire a new extension document.
+      snapshot:async()=>{
+        assert.equal(e.probe,null);
+        e.probe=await e.newPage(e.popupUrl);return e.probe.evaluate(passiveSnapshot);
+      },
+      evidence:async value=>{
+        e.result.passiveUpgrade=value;
+        await writeFile(path.join(e.config.output,'native-passive-version-upgrade.json'),JSON.stringify(value,null,2)+'\n');
+      }
+    },kind);
+  }
+});

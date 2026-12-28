@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
 import { runtimePaths } from '../tools/package-amo.js';
-import { baselineConfigs, readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
+import { retainedViewBaselines, readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
 import { startNativeWindowManager } from './native-window-manager.mjs';
 import { By } from 'selenium-webdriver';
 import firefox from 'selenium-webdriver/firefox.js';
@@ -18,7 +18,7 @@ assert.ok(['617','1195'].includes(caseId),'BD_WECG_CASE must be 617 or 1195');
 await mkdir(root,{recursive:true});
 const currentManifest=JSON.parse(await readFile(path.join(source,'manifest.json'),'utf8'));
 const previous=caseId==='617' ? process.env.BD_WECG_PREVIOUS_EXTENSION_PATH ||
-  (await readUpgradeBaseline(undefined,baselineConfigs.at(-1))).runtime : source;
+  (await readUpgradeBaseline(undefined,retainedViewBaselines.at(-1))).runtime : source;
 const previousManifest=JSON.parse(await readFile(path.join(previous,'manifest.json'),'utf8'));
 if(caseId==='617') assert.notEqual(previousManifest.version,currentManifest.version,'use two actual extension versions');
 async function archiveRuntime() {
