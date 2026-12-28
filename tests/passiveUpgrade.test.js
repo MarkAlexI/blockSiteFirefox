@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
+import { runInNewContext } from 'node:vm';
 import { assertPassiveNavigation, assertPassiveState, assertUpdateReceipt,
-  createPassiveUpgradeOrigin, passiveUrls, runPassiveUpgrade } from '../e2e/passive-upgrade.mjs';
+  createPassiveUpgradeOrigin, enableFreeBasicRule, passiveUrls, runPassiveUpgrade } from '../e2e/passive-upgrade.mjs';
 import { expectedVersion } from '../e2e/target-version.mjs';
 
 const base='chrome-extension://test-owner';
@@ -88,6 +89,29 @@ test('loopback records actual HTTP request and does not serve an unmatched URL',
   } finally {await origin.close();}
 });
 
+test('serialized Free setup only sends the supported toggle with current revisions',async()=>{
+  const calls=[],credentials={isPro:false,isLegacyUser:false};
+  const assignment={listId:'general',disabledByUser:true,blockingMode:'always'};
+  const storage={rules:[{id:901,assignments:[assignment]}],rulesGeneration:'generation',ruleRevisions:{901:'revision'}};
+  const api={storage:{sync:{get:async()=>({credentials})},local:{get:async()=>storage}},
+    runtime:{sendMessage:async message=>{calls.push(JSON.parse(JSON.stringify(message)));return {success:true};}}};
+  // Execute the actual function in an isolated extension-like JS context,
+  // just as the browser adapters serialize it into an extension document.
+  const enable=()=>runInNewContext('('+enableFreeBasicRule.toString()+')(901)',{browser:api});
+  assert.equal((await enable()).success,true);
+  assert.deepEqual(calls,[{type:'rules:toggle',payload:{ruleId:901,listId:'general',
+    expectedGeneration:'generation',expectedRevision:'revision'}}]);
+  for(const change of [
+    ()=>{credentials.isPro=true;},()=>{credentials.isLegacyUser=true;},
+    ()=>{assignment.disabledByUser=false;},()=>{assignment.blockingMode='schedule';}
+  ]) {
+    credentials.isPro=credentials.isLegacyUser=false;
+    assignment.disabledByUser=true;assignment.blockingMode='always';
+    change();await assert.rejects(enable(),/expected a disabled Free Basic rule/);
+  }
+  assert.equal(calls.length,1,'no mutation on a wrong setup state');
+});
+
 // Exercise the real orchestration, with the browser boundary replaced by a
 // strict test double. This is a model check, not native update evidence.
 for(const kind of ['free-focus','pro-pomodoro'])test(`${kind}: orchestration never probes new runtime before first HTTP; leak fails without repair`,async()=>{
@@ -95,15 +119,32 @@ for(const kind of ['free-focus','pro-pomodoro'])test(`${kind}: orchestration nev
   for(const leak of [false,true]) {
     const {before,after,native}=states(kind),calls=[],requests=[];
     let finalUrl='about:blank',updated=false,viewsClosed=false,firstAttempt=false,saved;
+    let seeded,started=false,freeEnabled=false,paidReconciles=0;
+    const freeBasic={...before,focusSession:{focusActive:false},
+      dnr:[{id:901,action:{redirect:{url:result(urls.basic,'always')}}}]};
     const keeper={front:async()=>{}};
-    const page={front:async()=>{},click:async()=>{},fill:async()=>{},select:async()=>{},
-      evaluate:async(fn)=>{
+    const page={front:async()=>{},click:async(selector)=>{
+      assert.equal(selector,'#start-focus-btn');
+      assert.equal(freeEnabled,!pro);assert.equal(paidReconciles,pro?1:0);started=true;
+    },fill:async()=>{},select:async()=>{},
+      evaluate:async(fn,arg)=>{
         if(updated)throw Error('early extension evaluation');
+        if(fn.name==='enableFreeBasicRule'){
+          assert.equal(pro,false);assert.equal(arg,901);assert.equal(started,false);
+          assert.equal(seeded.rules[0].assignments[0].disabledByUser,true);
+          assert.equal(freeEnabled,false);freeEnabled=true;
+          return {success:true,syncPending:false,assignment:{disabledByUser:false}};
+        }
         if(fn.name==='readFocusActionReadiness')return {ready:true};
-        if(fn.name==='passiveSnapshot')return before;
+        if(fn.name==='passiveSnapshot')return started?before:freeBasic;
       }};
-    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async()=>{},openOptions:async()=>page,reconcile:async()=>{},
-      newPage:async()=>keeper,openPopup:async()=>page};
+    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async input=>{
+      assert.equal(input.pro,pro);seeded=input;
+    },openOptions:async()=>page,reconcile:async()=>{
+      // Real rules:activateList rejects Free; never let a permissive stub
+      // hide the same mistake as the first hosted native run.
+      assert.equal(pro,true,'pro_required');paidReconciles++;
+    },newPage:async()=>keeper,openPopup:async()=>page};
     const backend={urls,blockedBase:base,requests:()=>requests,identity:async()=>updated?native.after:native.before,
       closeViews:async()=>{viewsClosed=true;calls.push('closeViews');},installObserver:async()=>{},update:async()=>{
         assert.ok(viewsClosed);updated=true;calls.push('update');

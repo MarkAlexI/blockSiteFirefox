@@ -101,6 +101,21 @@ export function assertPassiveState(before,after,native,kind) {
 const rule=(id,url,mode)=>({id,blockURL:new URL(url).hostname,redirectURL:'',category:'social',
   isWhitelist:false,assignments:[{listId:'general',disabledByUser:false,blockingMode:mode,schedule:null,
     dailyLimit:mode==='daily_limit'?{minutes:10}:null}]});
+// Serialized into the previous Options page. Unlike rules:activateList, this
+// is a Free operation and commits the seeded disabled Basic rule normally.
+export async function enableFreeBasicRule(ruleId) {
+  const api=globalThis.browser||globalThis.chrome;
+  const {credentials}=await api.storage.sync.get('credentials');
+  const {rules,rulesGeneration,ruleRevisions}=await api.storage.local.get(['rules','rulesGeneration','ruleRevisions']);
+  const assignment=rules.find(rule=>rule.id===ruleId)?.assignments.find(a=>a.listId==='general');
+  if(credentials?.isPro!==false||credentials?.isLegacyUser!==false||
+    assignment?.disabledByUser!==true||assignment.blockingMode!=='always') {
+    throw new Error('expected a disabled Free Basic rule before enabling it');
+  }
+  return api.runtime.sendMessage({type:'rules:toggle',payload:{ruleId,listId:'general',
+    expectedGeneration:rulesGeneration??null,expectedRevision:ruleRevisions?.[ruleId]??null}});
+}
+
 const click=(page,selector)=>page.locator?page.locator(selector).click():page.click(selector);
 const fill=(page,selector,value)=>page.locator?page.locator(selector).fill(value):page.fill(selector,value);
 const select=(page,selector,value)=>page.locator?page.locator(selector).selectOption(value):page.select(selector,value);
@@ -125,8 +140,28 @@ export async function runPassiveUpgrade(e,backend,kind) {
   };
   try {
     const rules=[rule(901,urls.basic,'always'),...(pro?[rule(902,urls.firstPro,'daily_limit')]:[])];
+    // Paid profiles can reconcile via list activation. Free cannot, even
+    // for General. Start with a disabled Basic rule and enable it through
+    // the supported Free rules intent before starting the real Focus UI.
+    if(!pro) rules[0].assignments[0].disabledByUser=true;
     await e.seed({pro,rules,usage:pro?{'902:general':45}:{}});
-    const options=await e.openOptions();await e.reconcile(options);
+    const options=await e.openOptions();
+    if(pro) await e.reconcile(options);
+    else {
+      evidence.stage='enable Free Basic rule before Focus';
+      const reply=await options.evaluate(enableFreeBasicRule,901);
+      assert.equal(reply.success,true,JSON.stringify(reply));
+      assert.equal(reply.syncPending,false,'Free Basic protection committed');
+      assert.equal(reply.assignment?.disabledByUser,false);
+      evidence.freeBasicBeforeFocus=await options.evaluate(passiveSnapshot);
+      const state=evidence.freeBasicBeforeFocus;
+      assert.equal(state.focusSession.focusActive,false);
+      assert.equal(state.credentials.isPro,false);
+      assert.deepEqual(state.dnr.map(rule=>rule.id),[901]);
+      const target=new URL(state.dnr[0].action.redirect.url);
+      assert.equal(target.searchParams.get('reason'),'always');
+      assert.equal(target.searchParams.get('url'),new URL(urls.basic).hostname);
+    }
     await options.evaluate(async token=>{
       await (globalThis.browser||chrome).storage.local.set({__bdUpgradeToken:token});
     },randomUUID());
