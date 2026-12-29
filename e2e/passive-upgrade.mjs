@@ -11,7 +11,10 @@ export function passiveUrls(port='', token=randomUUID()) {
   return {firstFree:url('basic','first'),firstPro:url('focus','first'),
     preflight:url('focus','before-focus'),basic:url('basic','basic'),control:url('control','allowed'),
     workAllowed:url('focus','after-work'),workBasic:url('basic','after-work'),
-    readyAllowed:url('focus','after-break'),readyBasic:url('basic','after-break')};
+    readyAllowed:url('focus','after-break'),readyBasic:url('basic','after-break'),
+    breakUpdateBasic:url('basic','break-update-first'),breakUpdateAllowed:url('focus','break-update-allowed'),
+    breakUpdateProbe:url('basic','break-update-probe'),cycleDoneAllowed:url('focus','cycle-done'),
+    cycleDoneBasic:url('basic','cycle-done')};
 }
 
 // Actual HTTP origin, not route.fulfill or a URL-only redirect assertion.
@@ -65,7 +68,7 @@ export async function passiveSnapshot() {
     alarms:await api.alarms.getAll(),dnr:(await api.declarativeNetRequest.getDynamicRules()).sort((a,b)=>a.id-b.id),now:Date.now()};
 }
 
-function assertPassiveIdentity(before,after,native) {
+export function assertPassiveIdentity(before,after,native) {
   assert.equal(before.version,'5.7.12');assert.equal(after.version,expectedVersion);
   assert.equal(before.id,after.id);assert.equal(native.before.id,before.id);assert.equal(native.after.id,after.id);
   assert.equal(native.before.version,before.version);assert.equal(native.after.version,after.version);

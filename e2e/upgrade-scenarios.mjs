@@ -6,6 +6,7 @@ import firefox from 'selenium-webdriver/firefox.js';
 import { expectedVersion } from './target-version.mjs';
 import { retainedViewBaselines,passiveUpgradeBaseline,readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
 import { passiveUrls, passiveSnapshot, runPassiveUpgrade, passiveKinds, NATURAL_ALARMS } from './passive-upgrade.mjs';
+import { passiveBreakKinds, runPassiveBreakUpgrade } from './passive-break-upgrade.mjs';
 import { runVersionUpgrade, upgradeTimezone } from './version-upgrade.mjs';
 import { installUpgradeObserver, readUpgradeObserver, removeUpgradeObserver, firefoxUpgradeIdentity } from './upgrade-probes.mjs';
 import { installSoundObservation,readSoundObservation } from './sound-observation.mjs';
@@ -76,8 +77,9 @@ export const upgradeScenarios=retainedViewBaselines.map((baseline,index)=>({
   }
 }));
 
-for(const kind of passiveKinds)upgradeScenarios.push({
-  id:`67-passive-${kind}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:kind==='pro-pomodoro-natural'?210000:120000,
+for(const kind of [...passiveKinds,...passiveBreakKinds])upgradeScenarios.push({
+  id:`67-passive-${kind}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:kind==='pro-pomodoro-break-auto'?270000:
+    kind==='pro-pomodoro-natural'||passiveBreakKinds.includes(kind)?210000:120000,
   title:`native 5.7.12 update: first HTTP before any extension view (${kind})`,
   prepare:async e=>{
     assert.ok(!process.env.BD_SIGNED_XPI,'this development-package update scenario requires both unsigned runtime packages');
@@ -88,7 +90,8 @@ for(const kind of passiveKinds)upgradeScenarios.push({
   },
   run:async e=>{
     const current=path.resolve(process.env.BD_EXTENSION_PATH||fileURLToPath(new URL('..',import.meta.url)));
-    await runPassiveUpgrade(e,{
+    const run=passiveBreakKinds.includes(kind)?runPassiveBreakUpgrade:runPassiveUpgrade;
+    await run(e,{
       urls:passiveUrls(),blockedBase:e.baseUrl,requests:()=>e.events,
       navigate:(keeper,url)=>keeper.goto(url),
       url:async keeper=>{
@@ -103,7 +106,7 @@ for(const kind of passiveKinds)upgradeScenarios.push({
       },
       installObserver:async()=>{
         await parent(e,installUpgradeObserver,e.id);
-        if(kind.endsWith('-natural')){
+        if((kind.endsWith('-natural')||passiveBreakKinds.includes(kind))){
           try {await parent(e,installFocusCompletionObserver,{id:e.id,names:NATURAL_ALARMS});}
           catch(error){await parent(e,removeUpgradeObserver);throw error;}
         }
@@ -112,7 +115,7 @@ for(const kind of passiveKinds)upgradeScenarios.push({
       events:()=>parent(e,readUpgradeObserver),
       phaseAlarms:()=>parent(e,readFocusCompletionObserver),
       removeObserver:async()=>{
-        try {if(kind.endsWith('-natural'))await parent(e,removeFocusCompletionObserver);}
+        try {if((kind.endsWith('-natural')||passiveBreakKinds.includes(kind)))await parent(e,removeFocusCompletionObserver);}
         finally {await parent(e,removeUpgradeObserver);}
       },
       assertNoViews:async keeper=>{
