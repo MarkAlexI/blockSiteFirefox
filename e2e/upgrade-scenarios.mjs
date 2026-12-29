@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import firefox from 'selenium-webdriver/firefox.js';
 import { expectedVersion } from './target-version.mjs';
 import { retainedViewBaselines,passiveUpgradeBaseline,readUpgradeBaseline } from './prepare-upgrade-baseline.mjs';
-import { passiveUrls, passiveSnapshot, runPassiveUpgrade } from './passive-upgrade.mjs';
+import { passiveUrls, passiveSnapshot, runPassiveUpgrade, passiveKinds, NATURAL_ALARMS } from './passive-upgrade.mjs';
 import { runVersionUpgrade, upgradeTimezone } from './version-upgrade.mjs';
 import { installUpgradeObserver, readUpgradeObserver, removeUpgradeObserver, firefoxUpgradeIdentity } from './upgrade-probes.mjs';
 import { installSoundObservation,readSoundObservation } from './sound-observation.mjs';
@@ -76,8 +76,8 @@ export const upgradeScenarios=retainedViewBaselines.map((baseline,index)=>({
   }
 }));
 
-for(const kind of ['free-focus','pro-pomodoro'])upgradeScenarios.push({
-  id:`67-passive-${kind}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:120000,
+for(const kind of passiveKinds)upgradeScenarios.push({
+  id:`67-passive-${kind}`,upgrade:true,persistent:true,nativeDesktop:true,timeout:kind==='pro-pomodoro-natural'?210000:120000,
   title:`native 5.7.12 update: first HTTP before any extension view (${kind})`,
   prepare:async e=>{
     assert.ok(!process.env.BD_SIGNED_XPI,'this development-package update scenario requires both unsigned runtime packages');
@@ -101,16 +101,26 @@ for(const kind of ['free-focus','pro-pomodoro'])upgradeScenarios.push({
         assert.deepEqual(await e.driver.getAllWindowHandles(),[keeper.context]);
         e.probe=null;e.options=[];
       },
-      installObserver:()=>parent(e,installUpgradeObserver,e.id),
+      installObserver:async()=>{
+        await parent(e,installUpgradeObserver,e.id);
+        if(kind.endsWith('-natural')){
+          try {await parent(e,installFocusCompletionObserver,{id:e.id,names:NATURAL_ALARMS});}
+          catch(error){await parent(e,removeUpgradeObserver);throw error;}
+        }
+      },
       update:()=>e.installUpdatedRuntime(current,{deferProbe:true}),
       events:()=>parent(e,readUpgradeObserver),
-      removeObserver:()=>parent(e,removeUpgradeObserver),
+      phaseAlarms:()=>parent(e,readFocusCompletionObserver),
+      removeObserver:async()=>{
+        try {if(kind.endsWith('-natural'))await parent(e,removeFocusCompletionObserver);}
+        finally {await parent(e,removeUpgradeObserver);}
+      },
       assertNoViews:async keeper=>{
         const {contexts}=await e.command('browsingContext.getTree',{maxDepth:0});
         assert.deepEqual(contexts.map(c=>[c.context,c.url]),[[keeper.context,'about:blank']]);
         return contexts.map(c=>c.url);
       },
-      // Only after actual HTTP navigation, acquire a new extension document.
+      // Only after every actual HTTP gate, acquire a new extension document.
       snapshot:async()=>{
         assert.equal(e.probe,null);
         e.probe=await e.newPage(e.popupUrl);return e.probe.evaluate(passiveSnapshot);

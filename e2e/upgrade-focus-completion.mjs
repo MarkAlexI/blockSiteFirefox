@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 
 // Passive native delivery in the parent process survives replacement of the
 // extension's old event page. It never dispatches or reschedules an alarm.
-export function installFocusCompletionObserver(id) {
+export function installFocusCompletionObserver(input) {
+  const id=typeof input==='string'?input:input.id;
+  const names=typeof input==='string'?['end_focus_session']:input.names;
   if(window.__bdUpgradeFocusObserver)throw new Error('Focus completion observer already installed');
   const {ExtensionActivityLog}=ChromeUtils.importESModule('resource://gre/modules/ExtensionActivityLog.sys.mjs');
   const record={id,alarms:[],errors:[],logger:ExtensionActivityLog};
@@ -10,7 +12,7 @@ export function installFocusCompletionObserver(id) {
     if(activity.id!==id||activity.type!=='api_event'||activity.name!=='alarms.onAlarm'||activity.viewType!=='background')return;
     try {
       const alarm=activity.data.args[0];
-      if(alarm.name!=='end_focus_session')return;
+      if(!names.includes(alarm.name))return;
       record.alarms.push({at:Number(activity.timeStamp),extensionId:activity.id,
         alarm:{name:alarm.name,scheduledTime:alarm.scheduledTime}});
     }catch(error){record.errors.push(String(error));}

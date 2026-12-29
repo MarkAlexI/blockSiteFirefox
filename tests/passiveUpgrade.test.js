@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { runInNewContext } from 'node:vm';
 import { assertPassiveNavigation, assertPassiveState, assertUpdateReceipt,
-  createPassiveUpgradeOrigin, enableFreeBasicRule, passiveUrls, runPassiveUpgrade } from '../e2e/passive-upgrade.mjs';
+  createPassiveUpgradeOrigin, enableFreeBasicRule, passiveUrls, runPassiveUpgrade,
+  assertNaturalAlarm, assertNaturalPassiveState, NATURAL_ALARMS, passiveSnapshot } from '../e2e/passive-upgrade.mjs';
 import { expectedVersion } from '../e2e/target-version.mjs';
 
 const base='chrome-extension://test-owner';
@@ -167,5 +168,133 @@ for(const kind of ['free-focus','pro-pomodoro'])test(`${kind}: orchestration nev
       assert.deepEqual(calls,['closeViews','update','first','probe']);assert.equal(saved.stage,'complete');
       assert.ok(saved.firstProbeAt>=saved.navigations.find(n=>n.url===(pro?urls.firstPro:urls.firstFree)).finishedAt);
     }
+  }
+});
+
+
+// Model the new independent oracle, not a simulated browser pass. Deadlines
+// are evidence values; the native scenarios always wait in real elapsed time.
+function naturalStates(kind){
+  const {before,after,native}=states('pro-pomodoro');
+  const pomodoro=kind==='pro-pomodoro-natural',deadline=before.now+60000;
+  before.focusSession={focusActive:true,focusEndTime:deadline,focusMode:'blacklist',isHardcore:false,
+    ...(pomodoro?{pomodoroId:'cycle'}:{})};
+  before.pomodoroSession=pomodoro?{...before.pomodoroSession,phaseEndTime:deadline,workMinutes:1,
+    rounds:2,autoContinue:false,isHardcore:false,focusMode:'blacklist'}:null;
+  before.alarms=[{name:NATURAL_ALARMS[0],scheduledTime:deadline}];
+  before.dnr[0].priority=101;before.dnr[1].priority=100;
+  const alarms=(pomodoro?NATURAL_ALARMS:[NATURAL_ALARMS[0]]).map((name,i)=>({extensionId:id,
+    at:deadline+i*60000+250,alarm:{name,scheduledTime:deadline+i*60000}}));
+  const phases=alarms.map((delivery,i)=>{
+    const at=delivery.alarm.scheduledTime;
+    return {name:delivery.alarm.name,deadline:at,delivery,
+      allowed:{startedAt:at+2250,finishedAt:at+2500},basic:{startedAt:at+2550,finishedAt:at+2750},blankAt:at+3000};
+  });
+  Object.assign(after,{now:phases.at(-1).basic.finishedAt+10,focusSession:{focusActive:false,focusEndTime:0},
+    pomodoroSession:pomodoro?{...before.pomodoroSession,phase:'ready',phaseEndTime:0,completedRounds:1}:null,
+    alarms:[],dnr:[{...structuredClone(before.dnr[0]),priority:100}],statistics:{successfulFocusSessions:5}});
+  after.dnr[0].action.redirect.url=result(urls.basic,'always');
+  return {before,after,native,phases,alarms};
+}
+
+for(const kind of ['pro-focus-natural','pro-pomodoro-natural'])test(kind+': natural phase gates reject phase, time, DNR, identity, usage and duplicate completion defects',()=>{
+  const {before,after,native,phases,alarms}=naturalStates(kind);
+  const verify=(state=after,events=alarms,observations=phases,identity=native)=>
+    assertNaturalPassiveState(before,state,identity,kind,observations,events);
+  verify();
+  for(const mutate of [
+    state=>state.focusSession.focusActive=true,
+    state=>state.now=phases.at(-1).basic.finishedAt-1,
+    state=>state.statistics.successfulFocusSessions--,
+    state=>state.statistics.successfulFocusSessions++,
+    state=>state.dnr[0].priority=101,
+    state=>state.dnr[0].action.redirect.url=result(urls.basic,'focus'),
+    state=>state.dnr.push(structuredClone(before.dnr[1])),
+    state=>state.alarms.push(before.alarms[0]),
+    state=>state.dailyRuleUsage.usageSeconds['902:general']=44,
+    state=>state.dailyRuleUsage.usageSeconds['902:general']=105,
+    state=>state.dailyRuleUsage.date='different-day',
+    state=>state.rulesGeneration++,
+    ...(kind==='pro-pomodoro-natural'?[
+      state=>state.pomodoroSession.phase='break',
+      state=>state.pomodoroSession.completedRounds=2,
+      state=>state.pomodoroSession.phaseEndTime=before.focusSession.focusEndTime+60000,
+      state=>state.pomodoroSession.id='new-cycle',
+      state=>state.pomodoroSession.autoContinue=true
+    ]:[state=>state.pomodoroSession={phase:'ready'}])
+  ]){
+    const wrong=structuredClone(after);mutate(wrong);assert.throws(()=>verify(wrong));
+  }
+  for(const bad of [[],[...alarms,alarms[0]],alarms.map((event,i)=>i?event:{...event,extensionId:'wrong'}),
+    alarms.map((event,i)=>i?event:{...event,at:event.alarm.scheduledTime-2000}),
+    alarms.map((event,i)=>i?event:{...event,at:event.alarm.scheduledTime+16000}),
+    alarms.map((event,i)=>i?event:{...event,alarm:{...event.alarm,scheduledTime:event.alarm.scheduledTime+1}})])
+    assert.throws(()=>verify(after,bad));
+  for(const mutate of [
+    obs=>obs[0].allowed.startedAt=obs[0].deadline-1,
+    obs=>obs[0].blankAt=obs[0].deadline+60000,
+    obs=>obs[0].basic.startedAt=obs[0].allowed.finishedAt-1,
+    obs=>obs.pop()
+  ]){const wrong=structuredClone(phases);mutate(wrong);assert.throws(()=>verify(after,alarms,wrong));}
+  assert.throws(()=>verify(after,alarms,phases,{...native,after:{...native.after,pid:9}}));
+  assertNaturalAlarm(alarms,id,NATURAL_ALARMS[0],before.focusSession.focusEndTime);
+});
+
+// Model the full natural sequence with a clock stub restricted to this Node
+// test. No timing injection or short-circuit exists in the browser harness.
+test('natural Pomodoro orchestration waits for native deadlines and never opens a recovery probe',async t=>{
+  for(const fault of ['none','leak','missing-break']){
+    const {before,after,native,alarms}=naturalStates('pro-pomodoro-natural');
+    let now=before.now,finalUrl='about:blank',updated=false,closed=false,saved;
+    const calls=[],requests=[];
+    t.mock.method(Date,'now',()=>now);
+    t.mock.method(globalThis,'setTimeout',(callback,ms,...args)=>{now+=ms;callback(...args);return 0;});
+    try{
+      const keeper={front:async()=>{},evaluate:async(fn)=>{
+        assert.equal(fn,passiveSnapshot);
+        assert.ok(finalUrl.startsWith(base+'/blocked.html')&&finalUrl.includes('reason=always'));
+        assert.ok(now>=alarms.at(-1).alarm.scheduledTime);
+        assert.deepEqual(calls.filter(call=>call.startsWith('http:')),[
+          'http:preflight','http:firstPro','http:control','http:basic','http:workAllowed','http:workBasic',
+          'http:readyAllowed','http:readyBasic']);
+        calls.push('read-final-block');return {...after,now};
+      }};
+      const page={front:async()=>{},click:async()=>{},select:async(selector,value)=>{
+        assert.equal(selector,'#focus-cycle-type');assert.equal(value,'pomodoro');
+      },fill:async(selector,value)=>{
+        if(selector==='#focus-duration')assert.equal(value,'1');
+      },evaluate:async fn=>{
+        assert.equal(updated,false,'no old extension view after replacement');
+        if(fn.name==='readFocusActionReadiness')return {ready:true};
+        if(fn.name==='passiveSnapshot')return before;
+      }};
+      const env={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async()=>{},openOptions:async()=>page,
+        reconcile:async()=>{},newPage:async()=>keeper,openPopup:async()=>page};
+      const backend={urls,blockedBase:base,requests:()=>requests,identity:async()=>updated?native.after:native.before,
+        closeViews:async()=>{closed=true;},installObserver:async()=>{},update:async()=>{assert.ok(closed);updated=true;},
+        events:async()=>[{...event,at:now}],phaseAlarms:async()=>alarms.filter(a=>a.at<=now&&
+          !(fault==='missing-break'&&a.alarm.name===NATURAL_ALARMS[1])),
+        assertNoViews:async()=>{assert.equal(finalUrl,'about:blank');return [finalUrl];},
+        navigate:async(_keeper,url)=>{
+          now+=10;finalUrl=url;
+          if(url==='about:blank')return;
+          const key=Object.keys(urls).find(key=>urls[key]===url);calls.push('http:'+key);
+          const reason=['firstPro','basic'].includes(key)?'focus':(['workBasic','readyBasic'].includes(key)?'always':null);
+          if(reason)finalUrl=result(url,reason);
+          if(!reason||(fault==='leak'&&key==='workBasic'))requests.push(hit(url));
+        },url:async()=>finalUrl,snapshot:async()=>{throw Error('new Popup/worker state probe is forbidden');},
+        evidence:async value=>{saved=value;}};
+      if(fault==='none'){
+        await runPassiveUpgrade(env,backend,'pro-pomodoro-natural');
+        assert.equal(saved.stage,'complete');assert.equal(calls.at(-1),'read-final-block');
+        assert.ok(saved.firstProbeAt>=saved.phases.at(-1).basic.finishedAt);
+      }else{
+        await assert.rejects(runPassiveUpgrade(env,backend,'pro-pomodoro-natural'),
+          fault==='leak'?/conceal any first matching origin request/:/native pomodoro_break_end/);
+        assert.ok(!calls.includes('read-final-block'));
+        assert.ok(!calls.includes('http:readyAllowed'));
+        assert.equal(saved.stage,fault==='leak'?'HTTP after end_focus_session':'await native pomodoro_break_end');
+      }
+    }finally{t.mock.restoreAll();}
   }
 });
