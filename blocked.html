@@ -4,11 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title data-i18n="blockedtitle">Site unavailable</title>
-  <link rel="stylesheet" href="styles/blocked.css" />
   <link rel="stylesheet" href="styles/common.css" />
+  <link rel="stylesheet" href="styles/interstitial.css" />
+  <link rel="stylesheet" href="styles/blocked.css" />
 </head>
 <body>
   <main class="container" aria-labelledby="blockedHeading">
+    <div class="interstitial-brand">
+      <img src="images/icon-192.png" alt="" width="36" height="36" />
+      <span>BlockDistraction</span>
+    </div>
     <h1 id="blockedHeading" data-i18n="blockedheader">This site is currently unavailable</h1>
     <p id="blockedReason" data-i18n="blockedtext">This content cannot be displayed.</p>
     <button id="closeBtn" type="button" aria-describedby="closeStatus" data-i18n="blockedbutton">Close Tab</button>

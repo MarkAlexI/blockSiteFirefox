@@ -12,15 +12,21 @@ function geometry(v) {
   return { viewport: v.innerWidth, client: root.clientWidth, origin: root.getBoundingClientRect().left + root.clientLeft, scroll: root.scrollWidth,
     body: { width: body.width, left: body.left, right: body.right },
     surface: d.body.dataset.popupSurface || 'page',
-    controls: [...d.querySelectorAll('input, select, button')].map(node => {
+    headerTargets: [...d.querySelectorAll('.header-links button, .header-links a')].map(node => {
+      const r = node.getBoundingClientRect(); return { width: r.width, height: r.height };
+    }),
+    controls: [...d.querySelectorAll('input, select, button, .header-links a')].map(node => {
       const r = node.getBoundingClientRect();
-      return { id: node.id || node.className, left: r.left, right: r.right, width: r.width };
+      return { id: node.id || node.className, left: r.left, right: r.right, width: r.width, height: r.height };
     }).filter(r => r.width > 1) };
 }
 function assertPageFits(value) {
   assert.ok(value.body.width <= 1201, `menu exceeds its cap: ${JSON.stringify(value)}`);
   assert.ok(value.scroll <= value.client + 1, `horizontal page overflow: ${JSON.stringify(value)}`);
   assert.ok(Math.abs(value.body.left - (value.origin + (value.client - value.body.width) / 2)) <= 1, 'menu is centered');
+  assert.equal(value.headerTargets.length, 2, 'two native navigation actions');
+  assert.ok(value.headerTargets.every(r => r.width >= 44 && r.height >= 44),
+    `navigation target smaller than 44 CSS px: ${JSON.stringify(value.headerTargets)}`);
   assert.ok(value.controls.every(r => r.left >= value.origin - 1 && r.right <= value.origin + value.client + 1),
     `a control leaves the viewport: ${JSON.stringify(value)}`);
 }
@@ -35,6 +41,11 @@ export const popupLayoutScenarios = [{
     await e.seed({ pro: true, rules: [{ id: 201, blockURL: 'menu-layout.bd-e2e.test', redirectURL: '', category: 'social', isWhitelist: false,
       assignments: [{ listId: 'general', disabledByUser: false, blockingMode: 'always', schedule: null, dailyLimit: null }] }] });
     const page = await e.openOptions();
+    const settingsBack = await page.evaluate(() => {
+      const r = document.querySelector('.options-back-link').getBoundingClientRect();
+      return { width: r.width, height: r.height };
+    });
+    assert.ok(settingsBack.width >= 44 && settingsBack.height >= 44, 'Settings Back target');
     await click(page, '.options-back-link');
     await until(() => page.evaluate(() => location.pathname), value => value === '/index.html', 'real Options-to-Main navigation');
     const view = readerView(page);
@@ -44,7 +55,7 @@ export const popupLayoutScenarios = [{
       const api = globalThis.browser || chrome, tab = await api.tabs.getCurrent();
       return { tabId: tab.id, zoom: await api.tabs.getZoom(tab.id) };
     });
-    const measured = [];
+    const measured = [{ settingsBack }];
     try {
       for (const zoom of [1, 2]) {
         await page.evaluate(async ({ tabId, zoom }) => (globalThis.browser || chrome).tabs.setZoom(tabId, zoom), { tabId: initial.tabId, zoom });

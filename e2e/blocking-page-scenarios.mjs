@@ -37,6 +37,34 @@ const state = page => page.evaluate(() => ({
   active: document.activeElement?.id,
   live: document.getElementById('closeStatus')?.getAttribute('role')
 }));
+// Measure the installed interstitial, not a reconstructed test document.
+const layout = page => page.evaluate(() => {
+  const root = document.documentElement;
+  const card = document.querySelector('main');
+  const heading = document.querySelector('main h1');
+  const reason = document.getElementById('blockedReason');
+  const close = document.getElementById('closeBtn');
+  const box = element => {
+    if (!element) return null;
+    const r = element.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, height: r.height, width: r.width };
+  };
+  return { client: root.clientWidth, scroll: root.scrollWidth, card: box(card), heading: box(heading),
+    reason: box(reason), close: box(close),
+    brand: document.querySelector('.interstitial-brand span')?.textContent,
+    brandImageLoaded: !!document.querySelector('.interstitial-brand img')?.naturalWidth };
+});
+function assertLayout(value, blocked) {
+  assert.equal(value.brand, 'BlockDistraction');
+  assert.ok(value.card?.width > 0 && value.card.top >= -1, 'visible, scroll-safe card');
+  assert.ok(value.heading?.height > 0, 'visible heading');
+  assert.ok(value.scroll <= value.client + 1, 'no horizontal page overflow');
+  if (blocked) {
+    assert.ok(value.reason?.height > 0, 'visible existing reason');
+    assert.ok(value.close?.height >= 44 && value.close.width >= 44, 'Close target is at least 44 CSS px');
+  }
+}
+
 const attach = async (e, value) => {
   if (e.testInfo?.attach) await e.testInfo.attach('blocking-pages', { contentType: 'application/json', body: JSON.stringify(value) });
   else e.result.blockingPagesEvidence = value;
@@ -81,6 +109,8 @@ export const blockingPageScenarios = [{
     const blocked = await e.newPage();
     await navigate(blocked, 'http://block-screen.bd-e2e.test/native', url => url.startsWith(info.base + 'blocked.html'), 'real DNR blocking page');
     await poll(() => state(blocked), value => value.live === 'status' && value.reason === info.messages.blocking_mode_always, 'localized reason and close UI');
+    const blockedLayout = await layout(blocked);
+    assertLayout(blockedLayout, true);
     assert.equal((await state(blocked)).main, 'blockedHeading');
     assert.equal((await state(blocked)).title, info.messages.blockedtitle);
     assert.equal((await state(blocked)).lang, info.lang); assert.equal((await state(blocked)).dir, info.dir);
@@ -141,12 +171,14 @@ export const blockingPageScenarios = [{
         value => value.title === info.messages.redirecttitle, 'localized waiting page');
       assert.equal(loading.message, info.messages.redirectpending); assert.equal(loading.lang, info.lang); assert.equal(loading.dir, info.dir);
       assert.equal(loading.decorative, 'true'); assert.equal(loading.main, true);
+      const redirectLayout = await layout(waiting);
+      assertLayout(redirectLayout, false);
       assert.equal(await inBackground(e, view => view.__bdRedirectPageProbe.calls), 1);
       await inBackground(e, view => { view.__bdRedirectPageProbe.release(); });
       await poll(() => waiting.url(), url => url === info.base + 'blocked.html', 'denied redirect falls back to local blocking page');
       const after = await e.state();
       assert.deepEqual(after.rules, before.rules); assert.deepEqual(after.dnr, before.dnr);
-      await attach(e, { pending, failure, loading, closedTabId: tabId,
+      await attach(e, { pending, failure, loading, blockedLayout, redirectLayout, closedTabId: tabId,
         note: 'Installed extension, native DNR block/authorized redirect and native keyboard close. Close error is a controlled UI probe; waiting holds delivery of a native DNR read. No screen-reader speech or mobile claim.' });
     } finally {
       await inBackground(e, (view, { namespace }) => {

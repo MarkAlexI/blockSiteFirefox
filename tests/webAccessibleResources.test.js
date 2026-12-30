@@ -13,7 +13,7 @@ test('websites can access only the blocking and redirect entry pages', () => {
 });
 
 test('private blocking assets and permission setup remain available in the runtime', async () => {
-  for (const resource of ['styles/blocked.css', 'scripts/blocked.js',
+  for (const resource of ['styles/interstitial.css', 'images/icon-192.png', 'styles/blocked.css', 'scripts/blocked.js',
     'styles/redirect.css', 'scripts/redirect.js', 'onboarding/onboarding.html',
     'onboarding/onboarding.css', 'onboarding/onboarding.js']) {
     assert.equal(publicResources.includes(resource), false, resource + ' stays private');

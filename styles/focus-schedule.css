@@ -6,7 +6,7 @@
   grid-template-columns: 1.25rem minmax(0, 1fr) 1.25rem;
   align-items: center;
   gap: .75rem;
-  min-height: 2rem;
+  min-block-size: 2.75rem;
   cursor: pointer;
   list-style: none;
 }

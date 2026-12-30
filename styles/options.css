@@ -35,7 +35,7 @@ body {
 
 .container {
   max-width: 800px;
-  min-width: 400px;
+  min-inline-size: 0;
   margin: 0 auto;
   padding: clamp(1rem, 2.5vw, 1.25rem);
   display: flex;
@@ -57,7 +57,12 @@ header {
 }
 
 .options-navigation .footer-btn {
-  padding: 0.5rem 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  text-align: center;
+  padding: 0.625rem 0.875rem;
   font: inherit;
   line-height: 1.2;
   cursor: pointer;
@@ -67,13 +72,14 @@ header {
   padding: 0.875rem 1rem;
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(102, 126, 234, 0.25);
-  border-left: 4px solid var(--primary-color);
+  border-inline-start: 4px solid var(--primary-color);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-small);
 }
 
 .starter-tips ul {
-  margin: 0.5rem 0 0 1.25rem;
+  margin-block: 0.5rem 0;
+  margin-inline: 1.25rem 0;
   color: var(--text-secondary);
 }
 
@@ -158,6 +164,7 @@ header p {
   margin-bottom: 0.5rem;
   display: flex;
   align-items: center;
+  overflow-wrap: anywhere;
 }
 
 .setting-section h2::before {
@@ -166,7 +173,8 @@ header p {
   height: 1.25rem;
   background: var(--primary-gradient);
   border-radius: 2px;
-  margin-right: 0.75rem;
+  margin-inline-end: 0.75rem;
+  flex-shrink: 0;
 }
 
 .radio-group {
@@ -943,7 +951,7 @@ footer {
 
 @media (max-width: 768px) {
   .container {
-    min-width: auto;
+    min-inline-size: 0;
     padding: 0.25rem;
   }
   

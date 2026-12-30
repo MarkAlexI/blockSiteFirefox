@@ -1,4 +1,8 @@
-# Firefox Desktop E2E - BlockDistraction **5.7.13**
+# Firefox Desktop E2E - BlockDistraction **5.8.0**
+
+## 5.8.0 UI acceptance
+
+Existing native blocking-page and Main menu scenarios now record actual layout and assert 44 CSS px navigation/Close targets. Main menu keeps the 320–2560 px frame, LTR/RTL and native zoom/toolbar probes. No new scenario or browser support claim; full native candidate acceptance is pending.
 
 ## Standalone listener lifecycle diagnostic (Mozilla Bug 2087790)
 

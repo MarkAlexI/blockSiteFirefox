@@ -4,13 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title data-i18n="redirecttitle">Redirecting</title>
-  <link rel="stylesheet" href="styles/redirect.css" />
   <link rel="stylesheet" href="styles/common.css" />
+  <link rel="stylesheet" href="styles/interstitial.css" />
+  <link rel="stylesheet" href="styles/redirect.css" />
 </head>
 <body>
   <main class="container" aria-labelledby="redirectPending">
+    <div class="interstitial-brand">
+      <img src="images/icon-192.png" alt="" width="36" height="36" />
+      <span>BlockDistraction</span>
+    </div>
     <div class="loader" aria-hidden="true"></div>
-    <p id="redirectPending" data-i18n="redirectpending">Redirecting you…</p>
+    <h1 id="redirectPending" data-i18n="redirectpending">Redirecting you…</h1>
   </main>
   <script src="scripts/redirect.js" type="module"></script>
 </body>

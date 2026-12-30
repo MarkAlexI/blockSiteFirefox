@@ -123,7 +123,7 @@ test('every shipping locale has the redirect and close-action messages', () => {
   assert.equal(locales.length, 57);
   for (const locale of locales) {
     const messages = JSON.parse(readFileSync(new URL(`../_locales/${locale}/messages.json`, import.meta.url), 'utf8'));
-    for (const key of ['redirecttitle', 'redirectpending', 'blockedclosepending', 'blockedclosefailed']) {
+    for (const key of ['redirecttitle', 'redirectpending', 'blockedheader', 'blockedtext', 'blockedbutton', 'blocking_mode_always', 'rule_scheduled', 'daily_limit_reached', 'focussessionheader', 'blockedclosepending', 'blockedclosefailed']) {
       assert.equal(typeof messages[key]?.message, 'string', `${locale}: ${key}`);
       assert.ok(messages[key].message.trim().length > 0, `${locale}: ${key}`);
     }
@@ -150,4 +150,25 @@ test('the native UI fault probe keeps Chrome on tabs.getCurrent even when browse
   assert.equal(window.__bdClosePageProbe.calls, 1); assert.equal(untouchedCalls, 0);
   assert.equal(chrome.runtime.sendMessage, original); assert.equal(browser.runtime.sendMessage, original);
   window.__bdClosePageProbe.reject(new Error('controlled rejection')); await response;
+});
+
+test('interstitials share the private responsive layout and keep the existing reason and native Close action', () => {
+  for (const [page, heading, key] of [['blocked', 'blockedHeading', 'blockedheader'], ['redirect', 'redirectPending', 'redirectpending']]) {
+    const html = readFileSync(new URL(`../${page}.html`, import.meta.url), 'utf8');
+    assert.match(html, /href="styles\/interstitial\.css"/);
+    assert.match(html, /<main class="container" aria-labelledby="[^"]+">/);
+    assert.match(html, new RegExp(`<h1 id="${heading}" data-i18n=` + `"${key}">`));
+    assert.match(html, /<img src="images\/icon-192\.png" alt="" width="36" height="36" \/>/);
+    assert.match(html, /<span>BlockDistraction<\/span>/);
+    assert.equal((html.match(/<h1\b/g) || []).length, 1);
+    assert.equal((html.match(/<button\b/g) || []).length, page === 'blocked' ? 1 : 0);
+    assert.doesNotMatch(html, /<a\b|(?:src|href)="https?:/);
+  }
+  const blocked = readFileSync(new URL('../blocked.html', import.meta.url), 'utf8');
+  assert.match(blocked, /<p id="blockedReason" data-i18n="blockedtext">/);
+  assert.match(blocked, /<button id="closeBtn" type="button" aria-describedby="closeStatus"/);
+  const css = readFileSync(new URL('../styles/interstitial.css', import.meta.url), 'utf8');
+  assert.match(css, /margin: auto;/);
+  assert.match(css, /overflow-wrap: anywhere;/);
+  assert.match(css, /forced-colors: active/);
 });

@@ -1,0 +1,61 @@
+/* Shared, scroll-safe layout for the local blocking and redirect pages. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-block-size: 100vh;
+  margin: 0;
+  padding: clamp(0.75rem, 4vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  background: var(--bd-canvas);
+  color: var(--bd-text);
+}
+
+.container {
+  inline-size: 100%;
+  max-inline-size: 36rem;
+  min-inline-size: 0;
+  /* Auto margins center short content without losing its top at high zoom. */
+  margin: auto;
+  padding: clamp(1rem, 5vw, 2.5rem);
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: var(--bd-surface);
+  border: 1px solid var(--bd-divider);
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgb(31 41 55 / 8%);
+}
+
+.interstitial-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-block-end: 1.5rem;
+  color: var(--bd-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.interstitial-brand img {
+  flex: none;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.interstitial-brand span { min-inline-size: 0; }
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.25;
+}
+
+@media (forced-colors: active) {
+  .container { border-color: CanvasText; }
+}

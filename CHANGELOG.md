@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.8.0] - 2026-12-30
+
+### Changed
+- Refresh the blocking and redirect pages with a shared, scroll-safe layout and a clearly separated blocking reason.
+- Make Settings and User Guide easier to find in the Main menu and increase the size of primary actions.
+- Improve reflow of translated labels and saved-rule details, including right-to-left layouts.
+- Refine Settings navigation and Focus Schedule summary touch targets.
+
 ## [5.7.13] - 2026-12-27
 
 - Handle tabs that close or navigate away during a same-document blocking check without retrying an obsolete redirect.

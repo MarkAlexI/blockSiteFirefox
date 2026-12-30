@@ -4,8 +4,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('version').textContent = version;
   
   const features = [
-    "Permission checks keep working when local diagnostics are temporarily unavailable.",
-    "Permission status stays accurate when a browser check cannot be completed."
+    "Refreshed blocking and redirect screens make the blocking reason easier to read.",
+    "More visible Settings and User Guide actions, with larger touch targets in the Main menu and Settings.",
+    "Improved wrapping of long translated labels and rule details on narrow screens.",
+    "More reliable handling of tabs that close or navigate during blocking checks."
   ];
   
   const ul = document.getElementById('features');
