@@ -11,7 +11,7 @@ function sample(version='5.4.14'){
     ruleLists:[{id:'general'},{id:'list-1'}],activeRuleListId:'general',rulesGeneration:'generation',
     ruleRevisions:{901:'r1',902:'r2'},ruleListRevisions:{general:'g1'},
     credentials:{isPro:true,isLegacyUser:false,installationDate:'2026-08-01',licenseKey:'BD-E2E-VALID-KEY'},
-    settings:{debugMode:true},focusSession:{focusActive:true,focusEndTime:301000},focusSchedule:{enabled:true,revision:1},
+    settings:{debugMode:true,showNotifications:true},focusSession:{focusActive:true,focusEndTime:301000},focusSchedule:{enabled:true,revision:1},
     pendingDailyUsageRemaps:[],dailyRuleUsage:{date:'2026-10-26',usageSeconds:{'902:general':45,'902:list-1':840}},
     dnr:[{id:901},{id:902}],alarms:[{name:'end_focus_session',scheduledTime:301000},
       {name:'start_scheduled_focus',scheduledTime:3601000}]};
@@ -140,4 +140,17 @@ test('upgrade native-action readiness rejects a storage commit before the actual
       assert.throws(() => assertUpgradeRuleToggle(readUpgradeRuleToggle(), false), /rendered/);
     } finally { release(); ui.cleanup(); }
   }, { document });
+});
+
+import { assertUpgradeNotice } from '../e2e/version-upgrade.mjs';
+
+test('release notice requires the exact native extension URL, version and count for opted-in updates',()=>{
+  for(const base of ['chrome-extension://fixture','moz-extension://fixture']) {
+    const notice=base+'/update/update.html?version=5.8.0',other=base+'/options/options.html';
+    assert.deepEqual(assertUpgradeNotice([other,notice],base,'5.8.0'),[notice]);
+    for(const urls of [[],[notice,notice],[notice.replace('5.8.0','5.7.0')],[notice.replace(base,base+'-other')]])
+      assert.throws(()=>assertUpgradeNotice(urls,base,'5.8.0'));
+    assert.deepEqual(assertUpgradeNotice([other],base,'5.8.1'),[]);
+    assert.throws(()=>assertUpgradeNotice([notice],base,'5.8.1'));
+  }
 });

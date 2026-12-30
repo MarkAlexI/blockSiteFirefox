@@ -19,7 +19,7 @@ function modelStates(auto) {
   const basic={id:901,priority:101,condition:{urlFilter:'||basic'},action:{redirect:{url:blocked(urls.basic,'focus')}}};
   const daily={id:902,priority:100,condition:{urlFilter:'||focus'},action:{redirect:{url:blocked(urls.firstPro,'focus')}}};
   const basicOnly=[{...clone(basic),priority:100}];basicOnly[0].action.redirect.url=blocked(urls.basic,'always');
-  const work={now,id,version:'5.7.12',credentials:{isPro:true},settings:{mode:'normal'},
+  const work={now,id,version:'5.7.12',credentials:{isPro:true},settings:{mode:'normal',showNotifications:false},
     rules:[{id:901},{id:902}],ruleLists:[{id:'general'}],activeRuleListId:'general',rulesGeneration:3,
     ruleRevisions:{901:3},ruleListRevisions:{general:3},pendingDailyUsageRemaps:[],__bdUpgradeToken:'token',
     focusSession:active(workEnd),pomodoroSession:cycle,statistics:{successfulFocusSessions:4},
@@ -74,7 +74,7 @@ async function simulate(t,auto,fault='none'){
         if(fn.name==='readFocusActionReadiness')return {ready:true};
         if(fn===passiveSnapshot)return state.work;
       }};
-    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async v=>{assert.equal(v.pro,true);assert.equal(v.usage['902:general'],45);},
+    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async v=>{assert.equal(v.pro,true);assert.equal(v.usage['902:general'],45);assert.equal(v.showNotifications,false);},
       openOptions:async()=>page,reconcile:async()=>{},newPage:async()=>keeper,openPopup:async()=>page};
     const backend={urls,blockedBase:base,requests:()=>requests,
       identity:async()=>state.identity(updated?expectedVersion:'5.7.12'),
@@ -204,7 +204,7 @@ async function simulateReady(t,fault='none'){
       state.alarms.push({at:end+100,extensionId:id,alarm:{name:workAlarm,scheduledTime:end}});
       trace.push('click');
     }};
-    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async v=>{assert.equal(v.pro,true);assert.equal(v.usage['902:general'],45);},
+    const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async v=>{assert.equal(v.pro,true);assert.equal(v.usage['902:general'],45);assert.equal(v.showNotifications,false);},
       openOptions:async()=>oldPage,reconcile:async()=>{},newPage:async()=>keeper,openPopup:async()=>{
         viewOpen=true;if(!updated)return oldPage;
         assert.equal(trace.at(-1),'snapshot:readyHoldBasic');trace.push('open-new-popup');return freshPage;

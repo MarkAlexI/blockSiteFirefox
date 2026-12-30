@@ -74,6 +74,8 @@ export async function passiveSnapshot() {
 
 export function assertPassiveIdentity(before,after,native) {
   assert.equal(before.version,'5.7.12');assert.equal(after.version,expectedVersion);
+  assert.equal(before.settings.showNotifications,false,'passive upgrade requires an existing opt-out');
+  assert.equal(after.settings.showNotifications,false,'update notification opt-out survives');
   assert.equal(before.id,after.id);assert.equal(native.before.id,before.id);assert.equal(native.after.id,after.id);
   assert.equal(native.before.version,before.version);assert.equal(native.after.version,after.version);
   assert.ok(Number.isInteger(native.before.pid)&&native.before.pid>0);
@@ -242,7 +244,9 @@ export async function runPassiveUpgrade(e,backend,kind) {
     // for General. Start with a disabled Basic rule and enable it through
     // the supported Free rules intent before starting the real Focus UI.
     if(!pro) rules[0].assignments[0].disabledByUser=true;
-    await e.seed({pro,rules,usage:pro?{'902:general':45}:{}});
+    // Minor releases can legitimately open What's New. Model a user who
+    // already opted out, rather than closing or ignoring a new extension view.
+    await e.seed({pro,rules,usage:pro?{'902:general':45}:{},showNotifications:false});
     const options=await e.openOptions();
     if(pro) await e.reconcile(options);
     else {
@@ -284,6 +288,7 @@ export async function runPassiveUpgrade(e,backend,kind) {
       v.dnr.length===(pro?2:1)&&v.dnr.every(r=>new URL(r.action.redirect.url).searchParams.get('reason')==='focus')&&
       v.alarms.some(a=>a.name==='end_focus_session'&&a.scheduledTime===v.focusSession.focusEndTime),
     'previous Focus work and native rules committed');
+    assert.equal(evidence.before.settings.showNotifications,false,'old version has update notifications disabled');
     const duration=natural?1:pro?5:25;
     assert.ok(evidence.before.focusSession.focusEndTime-evidence.before.now>(natural?45000:duration*60000-60000)&&
       evidence.before.focusSession.focusEndTime-evidence.before.now<=duration*60000,'actual UI duration, no clock edits');

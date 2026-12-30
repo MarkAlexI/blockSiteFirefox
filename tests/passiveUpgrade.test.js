@@ -41,7 +41,7 @@ test('update receipt cannot be replaced by install, browser update, wrong versio
 
 function states(kind) {
   const pro=kind==='pro-pomodoro',now=Date.now(),deadline=now+(pro?5:25)*60000;
-  const before={id,version:'5.7.12',now,credentials:{isPro:pro},settings:{mode:'normal'},
+  const before={id,version:'5.7.12',now,credentials:{isPro:pro},settings:{mode:'normal',showNotifications:false},
     __bdUpgradeToken:'token',rules:[{id:901},...(pro?[{id:902}]:[])],ruleLists:[{id:'general'}],
     activeRuleListId:'general',rulesGeneration:3,ruleRevisions:{901:1},ruleListRevisions:{general:1},
     focusSession:{focusActive:true,focusEndTime:deadline},pomodoroSession:pro?{
@@ -57,12 +57,15 @@ function states(kind) {
 for(const kind of ['free-focus','pro-pomodoro'])test(`${kind}: state oracle rejects deadline/identity/usage/phase/statistics corruption`,()=>{
   const {before,after,native}=states(kind);
   assertPassiveState(before,after,native,kind);
+  const optedInBefore=structuredClone(before),optedInAfter=structuredClone(after);
+  optedInBefore.settings.showNotifications=optedInAfter.settings.showNotifications=true;
+  assert.throws(()=>assertPassiveState(optedInBefore,optedInAfter,native,kind),/opt-out/);
   const mutations=[
     s=>s.focusSession.focusEndTime++,s=>s.alarms[0].scheduledTime++,
     s=>s.now=s.focusSession.focusEndTime,s=>s.dnr.pop(),
     s=>s.statistics.successfulFocusSessions++,s=>s.rulesGeneration++,
     s=>s.dailyRuleUsage.usageSeconds={'902:general':0},s=>s.__bdUpgradeToken='reset',
-    s=>s.credentials.isPro=!s.credentials.isPro,s=>s.settings.mode='off'
+    s=>s.credentials.isPro=!s.credentials.isPro,s=>s.settings.mode='off',s=>s.settings.showNotifications=true
   ];
   if(kind==='pro-pomodoro')mutations.push(s=>s.pomodoroSession.completedRounds++,s=>s.pomodoroSession.id='new-cycle');
   for(const change of mutations) {
@@ -140,7 +143,7 @@ for(const kind of ['free-focus','pro-pomodoro'])test(`${kind}: orchestration nev
         if(fn.name==='passiveSnapshot')return started?before:freeBasic;
       }};
     const e={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async input=>{
-      assert.equal(input.pro,pro);seeded=input;
+      assert.equal(input.pro,pro);assert.equal(input.showNotifications,false);seeded=input;
     },openOptions:async()=>page,reconcile:async()=>{
       // Real rules:activateList rejects Free; never let a permissive stub
       // hide the same mistake as the first hosted native run.
@@ -268,7 +271,7 @@ test('natural Pomodoro orchestration waits for native deadlines and never opens 
         if(fn.name==='readFocusActionReadiness')return {ready:true};
         if(fn.name==='passiveSnapshot')return before;
       }};
-      const env={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async()=>{},openOptions:async()=>page,
+      const env={upgradeBaseline:{receipt:{version:'5.7.12'}},seed:async input=>assert.equal(input.showNotifications,false),openOptions:async()=>page,
         reconcile:async()=>{},newPage:async()=>keeper,openPopup:async()=>page};
       const backend={urls,blockedBase:base,requests:()=>requests,identity:async()=>updated?native.after:native.before,
         closeViews:async()=>{closed=true;},installObserver:async()=>{},update:async()=>{assert.ok(closed);updated=true;},

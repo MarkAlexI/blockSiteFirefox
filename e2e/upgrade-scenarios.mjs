@@ -41,6 +41,11 @@ export const upgradeScenarios=retainedViewBaselines.map((baseline,index)=>({
       },
       update:()=>e.installUpdatedRuntime(current),
       events:()=>parent(e,readUpgradeObserver),
+      baseUrl:e.baseUrl,
+      tabUrls:async()=>{
+        const {contexts}=await e.command('browsingContext.getTree',{maxDepth:0});
+        return contexts.map(context=>context.url);
+      },
       retainedOptionsState:async page=>(await e.driver.getAllWindowHandles()).includes(page.context)?'open':'closed_by_browser',
       startAudioObservation:async page=>{
         audioPage=page;

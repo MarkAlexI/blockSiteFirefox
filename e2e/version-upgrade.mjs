@@ -116,6 +116,7 @@ export function assertVersionUpgrade(before,after,receipt,fromVersion='5.4.14') 
   }
   assertUpgradeDnrRules(before, after);
   assert.equal(before.credentials.isPro,true);assert.equal(before.credentials.isLegacyUser,false);
+  assert.equal(before.settings.showNotifications,true,'retained-view upgrade keeps notifications enabled');
   assert.equal(before.settings.debugMode,true,'non-default setting distinguishes preservation from reset');
   assert.equal(before.focusSession.focusActive,true);
   assert.ok(before.focusSession.focusEndTime>after.now,'the original Focus deadline remains future');
@@ -152,6 +153,15 @@ export async function openUpgradeOptionsFromPopup(e) {
   return page;
 }
 
+// Inspect only native browser tab URLs; never open the update page ourselves.
+export function assertUpgradeNotice(urls,baseUrl,version) {
+  const page=baseUrl+'/update/update.html';
+  const notices=urls.filter(url=>url===page||url.startsWith(page+'?')||url.startsWith(page+'#'));
+  assert.deepEqual(notices,/\.0$/.test(version)?[page+'?version='+version]:[],
+    'exactly one native release notice for a .0 update, none for a patch update');
+  return notices;
+}
+
 export async function runVersionUpgrade(e,backend,{completion='stop'}={}) {
   assert.ok(['stop','alarm'].includes(completion));
   const natural=completion==='alarm', minutes=natural?1:5;
@@ -165,7 +175,7 @@ export async function runVersionUpgrade(e,backend,{completion='stop'}={}) {
   const evidence={scenario:natural?`67-${fromVersion}`:'67',completion,scope:'native development-package version upgrade in the same profile',
     baseline:e.upgradeBaseline.receipt,stage:'seed previous version'};
   try {
-    await e.seed({rules,usage:{'902:general':45,'902:list-1':840}});
+    await e.seed({rules,usage:{'902:general':45,'902:list-1':840},showNotifications:true});
     const options=await e.openOptions();await e.reconcile(options);
     await options.evaluate(async ({token,sound})=>{
       const api=globalThis.browser||globalThis.chrome;
@@ -296,6 +306,8 @@ export async function runVersionUpgrade(e,backend,{completion='stop'}={}) {
       evidence.completionAudio=await backend.readCompletionAudio();
       assertUpgradeFocusCompletion(evidence.before,evidence.completed,evidence.completionAudio);
     }
+    evidence.stage='native release notice inventory';
+    evidence.updateNotice=assertUpgradeNotice(await backend.tabUrls(),backend.baseUrl,expectedVersion);
     evidence.stage='complete';
   } finally {try{await backend.evidence(evidence);}finally{await backend.removeObserver?.();}}
 }

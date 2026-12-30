@@ -43,6 +43,7 @@ function assertPhaseAlarmState(state,name,deadline) {
 
 export function assertInitialWork(work,auto) {
   assert.equal(work.version,'5.7.12');
+  assert.equal(work.settings.showNotifications,false,'old version has update notifications disabled');
   assert.equal(work.credentials.isPro,true);
   const cycle=work.pomodoroSession,deadline=work.focusSession.focusEndTime;
   assert.ok(cycle?.id);assert.equal(cycle.phase,'work');assert.equal(cycle.completedRounds,0);
@@ -315,7 +316,7 @@ export async function runPassiveBreakUpgrade(e,backend,kind) {
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,deadline-Date.now())+2000));
   };
   try {
-    await e.seed({pro:true,rules:[rule(901,urls.basic,'always'),rule(902,urls.firstPro,'daily_limit')],usage:{'902:general':45}});
+    await e.seed({pro:true,rules:[rule(901,urls.basic,'always'),rule(902,urls.firstPro,'daily_limit')],usage:{'902:general':45},showNotifications:false});
     const options=await e.openOptions();await e.reconcile(options);
     await options.evaluate(async token=>{
       await (globalThis.browser||chrome).storage.local.set({__bdUpgradeToken:token});
@@ -360,6 +361,7 @@ export async function runPassiveBreakUpgrade(e,backend,kind) {
       await blank(keeper);
     }else assert.ok(breakEnd-Date.now()>35000,'enough original break remains before replacement');
     await backend.assertNoViews(keeper);
+    assert.equal(evidence.before.settings.showNotifications,false,'opt-out still set before replacement');
     evidence.stage=ready?'native replacement while ready':'native replacement during original break';
     evidence.updateStartedAt=Date.now();await backend.update();
     evidence.events=await upgradeUntil(backend.events,events=>events.length>0,'native version-update event');

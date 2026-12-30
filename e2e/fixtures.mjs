@@ -470,19 +470,20 @@ export class ExtensionHarness {
     this.probe=deferProbe?null:await this.newPage(`${this.baseUrl}/index.html`);
   }
 
-  async seed({ pro = true, legacy = false, rules = [], usage = {}, active = 'general', pending = [], rawUsage = null, retainedKey = false, focus = null } = {}) {
+  async seed({ pro = true, legacy = false, rules = [], usage = {}, active = 'general', pending = [], rawUsage = null, retainedKey = false, focus = null, showNotifications } = {}) {
     await this.probe.evaluate(async input => {
       const now = new Date();
       const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       await browser.storage.sync.set({ credentials: { isPro: input.pro, licenseKey: (input.pro || input.retainedKey) ? input.key : null,
         expiryDate: null, installationDate: input.legacy ? '2024-01-01T00:00:00.000Z' : '2026-08-01T00:00:00.000Z',
-        isLegacyUser: input.legacy }, settings: { mode: 'normal', enablePassword: false, debugMode: false, focusSessionSound: false } });
+        isLegacyUser: input.legacy }, settings: { mode: 'normal', enablePassword: false, debugMode: false, focusSessionSound: false,
+          ...(typeof input.showNotifications === 'boolean' ? { showNotifications: input.showNotifications } : {}) } });
       await browser.storage.local.set({ is_migrated_to_local: true, rules: input.rules, ruleLists: input.lists,
         activeRuleListId: input.active, pendingDailyUsageRemaps: input.pending,
         dailyRuleUsage: input.rawUsage ? { ...input.rawUsage, date } : { version: 2, date, usageSeconds: input.usage, lastSample: null },
         focusSession: input.focus || { focusActive: false, focusEndTime: 0, isHardcore: false, focusMode: 'blacklist' },
         telemetryConsent: { version: 1, enabled: false, decidedAt: now.getTime() }, lastCheck: now.getTime() });
-    }, { pro, legacy, rules, usage, active, pending, rawUsage, retainedKey, focus, key: TEST_KEY, lists: LISTS });
+    }, { pro, legacy, rules, usage, active, pending, rawUsage, retainedKey, focus, showNotifications, key: TEST_KEY, lists: LISTS });
   }
 
   async state(extraLocalKeys = []) {

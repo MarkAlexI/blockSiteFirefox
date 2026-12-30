@@ -1,5 +1,20 @@
 # Native version-update preservation — scenario 67
 
+## 5.8.0 release-notice boundary
+
+The seven passive 5.7.12 upgrade cases explicitly seed
+`settings.showNotifications = false` on the previous version and require that
+opt-out to survive the update. They still require the exact singleton
+`about:blank` tab inventory before the first matching HTTP request. Never
+dismiss, filter out, or navigate away from a newly opened update page to
+satisfy that gate.
+
+The two retained-view cases explicitly keep notifications enabled. After the
+existing preservation and HTTP controls, their native tab inventory must show
+exactly one owned `update/update.html?version=<current>` tab for a version
+ending in `.0`, or no owned update page for a patch version. No test opens
+that page itself. The runtime, historical pins and deadlines are unchanged.
+
 ## Current upgrade matrix - 5.7.9
 
 The historical 5.4.14 case is retained. The recent case upgrades the actual
