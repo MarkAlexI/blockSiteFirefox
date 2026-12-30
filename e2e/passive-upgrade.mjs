@@ -14,7 +14,11 @@ export function passiveUrls(port='', token=randomUUID()) {
     readyAllowed:url('focus','after-break'),readyBasic:url('basic','after-break'),
     breakUpdateBasic:url('basic','break-update-first'),breakUpdateAllowed:url('focus','break-update-allowed'),
     breakUpdateProbe:url('basic','break-update-probe'),cycleDoneAllowed:url('focus','cycle-done'),
-    cycleDoneBasic:url('basic','cycle-done')};
+    cycleDoneBasic:url('basic','cycle-done'),
+    readyUpdateBasic:url('basic','ready-update-first'),readyUpdateAllowed:url('focus','ready-update-allowed'),
+    readyUpdateProbe:url('basic','ready-update-probe'),readyHoldAllowed:url('focus','ready-hold'),
+    readyHoldBasic:url('basic','ready-hold'),manualWorkFocus:url('focus','manual-work'),
+    manualWorkBasic:url('basic','manual-work')};
 }
 
 // Actual HTTP origin, not route.fulfill or a URL-only redirect assertion.
