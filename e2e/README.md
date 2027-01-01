@@ -1,4 +1,4 @@
-# Firefox Desktop E2E - BlockDistraction **5.8.0**
+# Firefox Desktop E2E - BlockDistraction **5.8.1**
 
 ## 5.8.0 UI acceptance
 

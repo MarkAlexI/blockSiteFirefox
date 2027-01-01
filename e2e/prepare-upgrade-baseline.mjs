@@ -23,7 +23,9 @@ Object.freeze(baselineConfigs);
 export const baselineConfig = baselineConfigs[0];
 export const retainedViewBaselines=Object.freeze(baselineConfigs.filter(config=>config.flow!=='passive'));
 export const passiveUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive');
+export const dailyLimitPatchUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive' && config.fromVersion==='5.8.0');
 assert.ok(passiveUpgradeBaseline,'a pinned passive upgrade baseline is required');
+assert.ok(dailyLimitPatchUpgradeBaseline,'a pinned 5.8.0 Daily Limit upgrade baseline is required');
 
 export async function withPreviousCheckout(repository,source,commit,action) {
   assert.match(commit,/^[0-9a-f]{40}$/,'an immutable previous commit is required');

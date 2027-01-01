@@ -1,4 +1,5 @@
 import { dailyLimitUpgradeScenario } from './daily-limit-upgrade.mjs';
+import { dailyLimitNearExpiryScenarios } from "./daily-limit-near-expiry.mjs";
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -142,4 +143,4 @@ for(const kind of [...passiveKinds,...passivePomodoroUpgradeKinds])upgradeScenar
   }
 });
 
-upgradeScenarios.push(dailyLimitUpgradeScenario);
+upgradeScenarios.push(dailyLimitUpgradeScenario,...dailyLimitNearExpiryScenarios);

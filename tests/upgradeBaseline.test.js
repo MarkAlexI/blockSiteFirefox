@@ -7,14 +7,16 @@ import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { baselineConfig,baselineConfigs,retainedViewBaselines,passiveUpgradeBaseline,readUpgradeBaseline,withPreviousCheckout } from '../e2e/prepare-upgrade-baseline.mjs';
+import { baselineConfig,baselineConfigs,retainedViewBaselines,passiveUpgradeBaseline,dailyLimitPatchUpgradeBaseline,readUpgradeBaseline,withPreviousCheckout } from '../e2e/prepare-upgrade-baseline.mjs';
 
-test('the Firefox upgrade matrix retains 5.4.14 and adds the actual preceding 5.6.9 runtime',()=>{
-  assert.deepEqual(baselineConfigs.map(config=>config.fromVersion),['5.4.14','5.6.9','5.7.12']);
+test('the Firefox upgrade matrix retains historical releases and pins the preceding 5.8.0 runtime',()=>{
+  assert.deepEqual(baselineConfigs.map(config=>config.fromVersion),['5.4.14','5.6.9','5.7.12','5.8.0']);
   assert.equal(baselineConfig,baselineConfigs[0]);
   assert.deepEqual(retainedViewBaselines.map(config=>config.fromVersion),['5.4.14','5.6.9']);
   assert.equal(passiveUpgradeBaseline.fromVersion,'5.7.12');
   assert.equal(passiveUpgradeBaseline.commit,'6faea2d3a71d82256eca2c50cc504125c089d60b');
+  assert.equal(dailyLimitPatchUpgradeBaseline.fromVersion,'5.8.0');
+  assert.equal(dailyLimitPatchUpgradeBaseline.commit,'de979d86d7e6cab3e77e011346ae6f9ed7a521c7');
 });
 
 test('local previous-package discovery survives removal of the runner output directory',async()=>{

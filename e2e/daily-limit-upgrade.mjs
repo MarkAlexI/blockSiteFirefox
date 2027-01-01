@@ -11,13 +11,13 @@ import {installUpgradeObserver,readUpgradeObserver,removeUpgradeObserver,firefox
 import {assertPassiveNavigation} from './passive-upgrade.mjs';
 import {dailyKey,dailyBudgetMs,spentMs,owners,deadline,blocked,assertHiddenBudget,assertResumedBudget,assertRetainedDocument} from './daily-limit-upgrade-evidence.mjs';
 
-const parent=async(e,fn,arg)=>{
+export const parent=async(e,fn,arg)=>{
   await e.driver.setContext(firefox.Context.CHROME);
   try{return await e.driver.executeScript(fn,arg);}finally{await e.driver.setContext(firefox.Context.CONTENT);}
 };
 
 // Browser parent process only: no extension pages, messages, or synthetic alarms.
-async function readColdDailyState(id) {
+export async function readColdDailyState(id) {
   const extension=WebExtensionPolicy.getByID(id)?.extension;
   if(!extension)throw new Error('Extension missing during native state observation');
   const {ExtensionStorageIDB}=ChromeUtils.importESModule('resource://gre/modules/ExtensionStorageIDB.sys.mjs');
@@ -53,7 +53,7 @@ function removeDeadlineObserver() {
   const r=window.__bdDailyDeadlineObserver;
   if(r){r.api.callbacks.delete(r.listener);delete window.__bdDailyDeadlineObserver;}
 }
-const documentState=()=>({url:location.href,timeOrigin:performance.timeOrigin,
+export const documentState=()=>({url:location.href,timeOrigin:performance.timeOrigin,
   marker:window.__bdDailyUpgradeMarker,value:document.querySelector('#bd-daily-marker')?.value,
   visibility:document.visibilityState,focused:document.hasFocus()});
 

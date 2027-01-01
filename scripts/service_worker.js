@@ -2133,6 +2133,14 @@ browser.runtime.onInstalled.addListener(details =>
       await step('permissions', () =>
         checkAndRequestPermissions(details, { notifyIfMissing: true })
       );
+      // Replacing the extension can remove its one-shot Daily Limit alarm
+      // and invalidate the visibility observers in retained web documents.
+      // Re-observe those documents and resolve the actual foreground segment
+      // now, rather than waiting for a tab event or the next minute alarm.
+      await runAsyncHandler(ASYNC_HANDLER_OPERATIONS.UPDATE, async () => {
+        await dailyLimitTracker.observeMatchingPages();
+        return dailyLimitTracker.sample('extension_update');
+      });
     } else if (details.reason === 'chrome_update' || details.reason === 'browser_update') {
       logger.log("Browser updated.");
       await step('initialize', () => initializeExtension(details));
