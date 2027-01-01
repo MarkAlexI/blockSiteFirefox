@@ -1,3 +1,4 @@
+import { dailyLimitBfcacheScenarios } from "./daily-limit-bfcache.mjs";
 import { dailyLimitUpgradeScenario } from './daily-limit-upgrade.mjs';
 import { dailyLimitNearExpiryScenarios } from "./daily-limit-near-expiry.mjs";
 import assert from 'node:assert/strict';
@@ -143,4 +144,4 @@ for(const kind of [...passiveKinds,...passivePomodoroUpgradeKinds])upgradeScenar
   }
 });
 
-upgradeScenarios.push(dailyLimitUpgradeScenario,...dailyLimitNearExpiryScenarios);
+upgradeScenarios.push(dailyLimitUpgradeScenario,...dailyLimitNearExpiryScenarios,...dailyLimitBfcacheScenarios);

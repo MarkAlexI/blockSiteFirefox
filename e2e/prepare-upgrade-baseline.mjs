@@ -24,6 +24,8 @@ export const baselineConfig = baselineConfigs[0];
 export const retainedViewBaselines=Object.freeze(baselineConfigs.filter(config=>config.flow!=='passive'));
 export const passiveUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive');
 export const dailyLimitPatchUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive' && config.fromVersion==='5.8.0');
+export const dailyLimitBfcacheUpgradeBaseline=baselineConfigs.find(config=>config.flow==='passive' && config.fromVersion==='5.8.1');
+assert.ok(dailyLimitBfcacheUpgradeBaseline,'a pinned 5.8.1 BFCache baseline is required');
 assert.ok(passiveUpgradeBaseline,'a pinned passive upgrade baseline is required');
 assert.ok(dailyLimitPatchUpgradeBaseline,'a pinned 5.8.0 Daily Limit upgrade baseline is required');
 

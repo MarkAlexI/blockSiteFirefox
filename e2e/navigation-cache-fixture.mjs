@@ -10,6 +10,22 @@ addEventListener('pageshow', event => {
 });
 </script>`;
 
+// Page-owned history witness. No extension APIs, unload listeners, or ports.
+const dailyHistoryProbe = `<input id="draft" value=""><script>
+const identity = { token: crypto.randomUUID(), timeOrigin: performance.timeOrigin };
+window.__bdDailyHistory = identity;
+function record(event) {
+  const events = JSON.parse(sessionStorage.getItem('bd-daily-history') || '[]');
+  events.push({ ...identity, path: location.pathname, type: event.type,
+    persisted: event.persisted ?? null, trusted: event.isTrusted,
+    visibility: document.visibilityState, at: Date.now() });
+  sessionStorage.setItem('bd-daily-history', JSON.stringify(events));
+}
+addEventListener('pageshow', record);
+addEventListener('pagehide', record);
+document.addEventListener('visibilitychange', record);
+</script>`;
+
 // Genuine browser cache and service-worker responses. The fixture is never
 // fulfilled through automation and has no route to a public website.
 export async function startNavigationCacheFixture() {
@@ -17,7 +33,8 @@ export async function startNavigationCacheFixture() {
   let origin;
   const server = createServer((request, response) => {
     const url = new URL(request.url, origin);
-    const entry = { path: url.pathname, at: Date.now() }; requests.push(entry);
+    const entry = { path: url.pathname, at: Date.now() };
+    if (url.pathname.startsWith('/cache/history/daily-')) Object.assign(entry, {url: url.href, method: request.method}); requests.push(entry);
     response.on('finish', () => { entry.status = response.statusCode; });
     response.setHeader('cache-control', 'no-store');
     if (url.pathname === '/cache/sw/worker.js') {
@@ -46,7 +63,8 @@ addEventListener('fetch', event => {
     }
     if (url.pathname.startsWith('/cache/history/')) response.setHeader('cache-control', 'public, max-age=600');
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    response.end(documentHtml('network', url.pathname.startsWith('/cache/history/') ? historyProbe : ''));
+    response.end(documentHtml('network', url.pathname.startsWith('/cache/history/daily-') ? dailyHistoryProbe :
+      url.pathname.startsWith('/cache/history/') ? historyProbe : ''));
   });
   server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
   await new Promise((resolve, reject) => {

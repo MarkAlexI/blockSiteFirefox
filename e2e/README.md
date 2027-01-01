@@ -1,4 +1,8 @@
-# Firefox Desktop E2E - BlockDistraction **5.8.1**
+# Firefox Desktop E2E - BlockDistraction **5.8.2**
+
+## 5.8.2 Daily Limit / BFCache
+
+The native upgrade group tests a no-update 5.8.0 control and real 5.8.0 / 5.8.1 updates to the current package while a tracked page is cached. A restore requires trusted persisted pageshow, unchanged document token/timeOrigin and draft, and no new origin GET. An update-induced fresh document is recorded separately, never as BFCache evidence. The accounting gate verifies native alarms, exact frozen/hidden milliseconds, Back/Forward and tab visibility transitions, natural exhaustion and independent blocked/allowed HTTP requests. ActivityLog records delivered events and durable writes, not raw DOM listener counts.
 
 ## 5.8.0 UI acceptance
 

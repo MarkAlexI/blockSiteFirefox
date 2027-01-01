@@ -1700,9 +1700,14 @@ browser.tabs.onRemoved?.addListener(tabId => {
   void redirectNavigationGuard.removed(tabId).catch(error => logger.info('Redirect tab cleanup failed:', error));
 });
 
-browser.tabs.onActivated.addListener((activeInfo) => {
-  void browser.tabs.get(activeInfo.tabId)
-    .then(tab => dailyLimitTracker.sample('tab_activated', new Date(), tab))
+browser.tabs.onActivated.addListener(() => {
+  // Queue the native boundary before another event can discard its owner.
+  // In particular, Firefox can deliver window focus gained immediately after
+  // tab activation (including after a BFCache restore). Waiting for tabs.get
+  // lets the focus sample clear the visible segment without charging it.
+  // The tracker resolves the actual foreground tab inside the serialized queue.
+  const observedAt = new Date();
+  void dailyLimitTracker.sample('tab_activated', observedAt)
     .catch(error => logger.info('Daily limit tab activation sample failed:', error));
 });
 
@@ -1716,7 +1721,7 @@ browser.windows?.onFocusChanged?.addListener(windowId => {
         await dailyLimitTracker.pause('window_focus_lost');
         return;
       }
-      await dailyLimitTracker.sample('window_focus_gained');
+      await dailyLimitTracker.sample('window_focus_gained', new Date(), null, windowId);
     });
   };
   const required = requiresDailyLimitWindowFocus();

@@ -44,7 +44,7 @@ export function assertUpdateReceipt(events,id,previousVersion) {
   assert.ok(events.every(e=>e.extensionId===id&&Number.isFinite(e.at)));
 }
 
-export function assertPassiveNavigation(observation,blockedBase,reason=null) {
+export function assertPassiveNavigation(observation,blockedBase,reason=null,expectedRule=new URL(observation.url).hostname) {
   const {url,finalUrl,requests}=observation;
   const hits=requests.filter(r=>r.url===url);
   if(reason) {
@@ -53,7 +53,7 @@ export function assertPassiveNavigation(observation,blockedBase,reason=null) {
     assert.equal(final.host,base.host);
     assert.equal(final.pathname,'/blocked.html');
     assert.equal(final.searchParams.get('reason'),reason);
-    assert.equal(final.searchParams.get('url'),new URL(url).hostname,'matching rule, not another block');
+    assert.equal(final.searchParams.get('url'),expectedRule,'matching rule, not another block');
     assert.equal(hits.length,0,'a redirect must not conceal any first matching origin request');
   } else {
     assert.equal(finalUrl,url,'allowed navigation must reach its actual origin');
