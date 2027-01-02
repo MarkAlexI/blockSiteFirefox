@@ -457,13 +457,17 @@ export class ExtensionHarness {
     return new Page(this,context);
   }
 
-  async installUpdatedRuntime(source,{deferProbe=false}={}) {
+  async installUpdatedRuntime(source,{deferProbe=false,targetVersion=expectedVersion}={}) {
     assert.equal(this.config.installation,'persistent','version update requires a persistent installation');
     const files=await collectRuntime(source);
     const manifest=JSON.parse(Buffer.from(files['manifest.json']).toString());
-    assert.equal(manifest.version,expectedVersion);
+    assert.equal(manifest.version,targetVersion);
+    // The only non-final target is a previously verified, explicitly selected
+    // historical runtime; default callers still require the current version.
+    assert.ok(targetVersion===expectedVersion || this.config.verificationVersions?.includes(targetVersion));
+    assert.notEqual(targetVersion,this.manifest.version,'installation must change the native version');
     assert.equal(manifest.browser_specific_settings.gecko.id,this.id);
-    const filename=path.join(this.root,'update.xpi');
+    const filename=path.join(this.root,`update-${manifest.version}.xpi`);
     await writeFile(filename,zipSync(files));
     assert.equal(await this.driver.installAddon(filename,false),this.id);
     this.manifest=manifest;this.options=[];

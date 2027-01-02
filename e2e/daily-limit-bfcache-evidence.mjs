@@ -36,3 +36,31 @@ export function assertPausedSegment(active, paused, leaveStarted, minimum = 1000
   assert.equal(deadline(paused), undefined);
   assert.equal(blocked(paused), false);
 }
+
+
+// Each real installation must have its own receipt, in order, with the same
+// persistent browser/profile/add-on. A single event, a reinstall, or a
+// duplicated update from an earlier hop cannot satisfy a chained upgrade.
+export function assertUpgradeHop({ before, after, events, expectedPreviousVersions, toVersion,
+  startedAt, observedAt, previousObservedAt = null }) {
+  const previousVersion = expectedPreviousVersions.at(-1);
+  assert.ok(previousVersion && previousVersion !== toVersion);
+  assert.equal(before.version, previousVersion);
+  assert.equal(after.version, toVersion);
+  assert.ok(Number.isInteger(before.pid) && before.pid > 0);
+  assert.ok(typeof before.profile === 'string' && before.profile);
+  assert.ok(typeof before.id === 'string' && before.id);
+  for (const key of ['id', 'pid', 'profile', 'temporary']) assert.equal(after[key], before[key]);
+  assert.equal(before.temporary, false);
+  assert.equal(after.temporary, false);
+  assert.deepEqual(events.map(event => event.details),
+    expectedPreviousVersions.map(previousVersion => ({ reason: 'update', previousVersion })),
+    'exact ordered native update receipts, without missing or duplicate events');
+  assert.ok(events.every(event => event.extensionId === before.id && Number.isFinite(event.at)),
+    'native update receipt belongs to the installed extension');
+  assert.ok(Number.isFinite(startedAt) && Number.isFinite(observedAt) && observedAt >= startedAt);
+  if (previousObservedAt !== null) assert.ok(startedAt >= previousObservedAt, 'next install follows previous receipt');
+  for (let i = 1; i < events.length; i++) assert.ok(events[i].at >= events[i - 1].at, 'ordered native receipt timestamps');
+  assert.ok(events.at(-1).at >= startedAt && events.at(-1).at <= observedAt,
+    'the latest native receipt belongs to this installation window');
+}

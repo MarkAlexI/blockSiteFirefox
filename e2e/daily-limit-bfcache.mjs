@@ -12,7 +12,7 @@ import { parent, readColdDailyState } from './daily-limit-upgrade.mjs';
 import { dailyKey, dailyBudgetMs, spentMs, owners, deadline, blocked, assertHiddenBudget, assertResumedBudget,
   assertActiveBudget, assertNaturalDailyExpiry } from './daily-limit-upgrade-evidence.mjs';
 import { installDailyHistoryObserver, readDailyHistoryObserver, removeDailyHistoryObserver } from './daily-limit-bfcache-observer.mjs';
-import { classifyHistory, assertPausedSegment } from './daily-limit-bfcache-evidence.mjs';
+import { classifyHistory, assertPausedSegment, assertUpgradeHop } from './daily-limit-bfcache-evidence.mjs';
 import { startNavigationCacheFixture } from './navigation-cache-fixture.mjs';
 import { assertPassiveNavigation } from './passive-upgrade.mjs';
 
@@ -23,8 +23,9 @@ const historyState = () => ({ ...window.__bdDailyHistory, path: location.pathnam
 export const dailyLimitBfcacheScenarios = [
   {kind:'control', baseline:dailyLimitPatchUpgradeBaseline},
   {kind:'update', baseline:dailyLimitPatchUpgradeBaseline},
-  {kind:'update', baseline:dailyLimitBfcacheUpgradeBaseline, suffix:'-from-5.8.1'}
-].map(({kind, baseline, suffix=''}) => ({
+  {kind:'update', baseline:dailyLimitBfcacheUpgradeBaseline, suffix:'-from-5.8.1'},
+  {kind:'update', baseline:dailyLimitPatchUpgradeBaseline, intermediate:dailyLimitBfcacheUpgradeBaseline, suffix:'-chain-5.8.0-5.8.1'}
+].map(({kind, baseline, intermediate, suffix=''}) => ({
   id: '67-daily-bfcache-' + kind + suffix, upgrade: true, persistent: true, nativeDesktop: true, timeout: 120000,
   title: 'native Daily Limit BFCache: ' + kind + suffix,
   prepare: async e => {
@@ -32,7 +33,8 @@ export const dailyLimitBfcacheScenarios = [
     e.upgradeBaseline = await readUpgradeBaseline(undefined, baseline);
     e.config.extensionSource = e.upgradeBaseline.runtime;
     e.config.expectedVersion = baseline.fromVersion;
-    e.config.verificationVersions = [baseline.fromVersion, expectedVersion];
+    if (intermediate) e.intermediateUpgrade = await readUpgradeBaseline(undefined, intermediate);
+    e.config.verificationVersions = [baseline.fromVersion, ...(intermediate ? [intermediate.fromVersion] : []), expectedVersion];
     e.timezone = upgradeTimezone();
   },
   run: async e => {
@@ -40,7 +42,7 @@ export const dailyLimitBfcacheScenarios = [
     const server = await startNavigationCacheFixture(); e.navigationFixture = server;
     const A = server.origin + '/cache/history/daily-a', B = server.origin + '/cache/history/daily-b';
     const evidence = { kind, from: baseline.fromVersion, to: kind === 'update' ? expectedVersion : baseline.fromVersion,
-      phases: [], expiry: [], rawObserverCleanup: 'INCONCLUSIVE (no native listener inspector)' };
+      phases: [], expiry: [], upgradeHops: [], rawObserverCleanup: 'INCONCLUSIVE (no native listener inspector)' };
     const cold = () => parent(e, readColdDailyState, e.id);
     const active = () => poll(cold, s => owners(s).includes(dailyKey) && !!deadline(s), 'fresh native active deadline');
     const paused = () => poll(cold, s => owners(s).length === 0 && !deadline(s), 'native paused segment');
@@ -115,25 +117,50 @@ export const dailyLimitBfcacheScenarios = [
         assert.equal(evidence.identityBefore.version, baseline.fromVersion);
         assert.equal(evidence.identityBefore.temporary, false);
         await parent(e, installUpgradeObserver, e.id); upgradeObserver = true;
-        evidence.updateStarted = Date.now();
-        await e.installUpdatedRuntime(current, {deferProbe: true});
-        evidence.events = await poll(() => parent(e, readUpgradeObserver), events =>
-          events.some(x => x.details.reason === 'update'), 'native onInstalled update');
-        evidence.updateObserved = Date.now();
-        assert.deepEqual(evidence.events.map(x => x.details), [{reason: 'update', previousVersion: baseline.fromVersion}]);
-        evidence.identityAfter = await parent(e, firefoxUpgradeIdentity, e.id);
-        for (const field of ['pid','profile','id','temporary'])
-          assert.equal(evidence.identityAfter[field], evidence.identityBefore[field]);
-        assert.equal(evidence.identityAfter.version, expectedVersion);
-        const retainedB = await state(B);
-        assert.equal(retainedB.token, originalB.token);
-        assert.equal(retainedB.timeOrigin, originalB.timeOrigin);
-        await noViews(B);
+        const stages = [
+          ...(intermediate ? [{ source: e.intermediateUpgrade.runtime, version: intermediate.fromVersion,
+            receipt: e.intermediateUpgrade.receipt }] : []),
+          { source: current, version: expectedVersion }
+        ];
+        const previousVersions = [];
+        let before = evidence.identityBefore;
+        let previousObservedAt = null;
+        const beforeGetsA = gets(A), beforeGetsB = gets(B);
+        for (const [index, stage] of stages.entries()) {
+          const hop = { before, toVersion: stage.version, startedAt: Date.now(),
+            pinnedCommit: stage.receipt?.commit ?? null, archiveSha256: stage.receipt?.sha256 ?? null };
+          evidence.upgradeHops.push(hop);
+          if (!index) evidence.updateStarted = hop.startedAt;
+          previousVersions.push(before.version);
+          await e.installUpdatedRuntime(stage.source, {deferProbe: true, targetVersion: stage.version});
+          hop.events = await poll(() => parent(e, readUpgradeObserver), events =>
+            events.length >= previousVersions.length, 'native onInstalled update hop ' + (index + 1));
+          hop.observedAt = Date.now();
+          hop.after = await parent(e, firefoxUpgradeIdentity, e.id);
+          assertUpgradeHop({ ...hop, expectedPreviousVersions: previousVersions, previousObservedAt });
+          const retainedB = hop.retainedB = await state(B);
+          assert.equal(retainedB.token, originalB.token);
+          assert.equal(retainedB.timeOrigin, originalB.timeOrigin);
+          assert.equal(gets(A), beforeGetsA, 'frozen A must not be requested during installation');
+          assert.equal(gets(B), beforeGetsB, 'foreground B must not be reloaded during installation');
+          await noViews(B);
+          hop.snapshot = await cold();
+          assertHiddenBudget(frozen, hop.snapshot);
+          evidence.events = hop.events;
+          evidence.updateObserved = hop.observedAt;
+          evidence.identityAfter = hop.after;
+          before = hop.after;
+          previousObservedAt = hop.observedAt;
+          if (index < stages.length - 1) await hold('frozen-between-updates', frozen, 3000);
+        }
+        // Catch a late duplicate receipt after the second installation too.
+        assert.deepEqual(await parent(e, readUpgradeObserver), evidence.events);
       } else {
         evidence.controlIdentity = await parent(e, firefoxUpgradeIdentity, e.id);
         assert.equal(evidence.controlIdentity.version, baseline.fromVersion);
       }
       await hold('frozen-after-fork', frozen, 3000);
+      if (upgradeObserver) assert.deepEqual(await parent(e, readUpgradeObserver), evidence.events);
       const back = await traversal('back', A, originalA, kind === 'update');
       evidence.firstBackOutcome = back.outcome;
       const resumed = evidence.firstResume = await active();
@@ -180,6 +207,7 @@ export const dailyLimitBfcacheScenarios = [
       evidence.firstBlocked = await observe(A + '?after-expiry=1', 'daily_limit');
       evidence.firstAllowed = await observe(server.origin + '/cache/history/daily-control');
       assert.deepEqual(await alarmEvents(), evidence.deadlineEvents, 'no duplicate native deadline');
+      if (upgradeObserver) assert.deepEqual(await parent(e, readUpgradeObserver), evidence.events, 'no duplicate late native update');
     } finally {
       evidence.network = server.requests;
       try {

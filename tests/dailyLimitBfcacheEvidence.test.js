@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyHistory, assertPausedSegment } from '../e2e/daily-limit-bfcache-evidence.mjs';
+import { classifyHistory, assertPausedSegment, assertUpgradeHop } from '../e2e/daily-limit-bfcache-evidence.mjs';
 import { dailyKey } from '../e2e/daily-limit-upgrade-evidence.mjs';
 
 const original = {path:'/a', token:'a', timeOrigin:123, draft:'retained'};
@@ -51,4 +51,39 @@ for (const [name,mutate] of [
   const s=paused();mutate(s);
   if(name==='missing charge')s.dailyRuleUsage.usageRemaindersMs[dailyKey]--;
   assert.throws(()=>assertPausedSegment(active(),s,11800));
+});
+
+const nativeIdentity = version => ({version, pid: 123, profile: '/owned', id: 'bd@test', temporary: false});
+const chainHop = () => ({
+  before: nativeIdentity('5.8.1'), after: nativeIdentity('5.8.2'),
+  expectedPreviousVersions: ['5.8.0','5.8.1'], toVersion: '5.8.2',
+  previousObservedAt: 1200, startedAt: 1300, observedAt: 1450,
+  events: [{extensionId:'bd@test',at:1100,details:{reason:'update',previousVersion:'5.8.0'}},
+    {extensionId:'bd@test',at:1400,details:{reason:'update',previousVersion:'5.8.1'}}]
+});
+test('second native hop must have its own ordered receipt in the same persistent browser', () => {
+  assertUpgradeHop(chainHop());
+  const first = chainHop();
+  first.before = nativeIdentity('5.8.0'); first.after = nativeIdentity('5.8.1');
+  first.expectedPreviousVersions = ['5.8.0']; first.toVersion = '5.8.1';
+  first.previousObservedAt = null; first.startedAt = 1000; first.observedAt = 1200; first.events.pop();
+  assertUpgradeHop(first);
+});
+for (const [name, mutate] of [
+  ['missing preceding receipt',h=>h.events.shift()],
+  ['duplicate receipt',h=>h.events.push(h.events[1])],
+  ['wrong order',h=>h.events.reverse()],
+  ['install instead of update',h=>h.events[1].details.reason='install'],
+  ['wrong previous version',h=>h.events[1].details.previousVersion='5.8.0'],
+  ['stale receipt',h=>h.events[1].at=1250],
+  ['future receipt',h=>h.events[1].at=1500],
+  ['next hop before previous receipt',h=>h.startedAt=1000],
+  ['changed PID',h=>h.after.pid++],
+  ['changed profile',h=>h.after.profile='/other'],
+  ['changed add-on ID',h=>h.after.id='other@test'],
+  ['event from other add-on',h=>h.events[1].extensionId='other@test'],
+  ['same version or wrong target',h=>h.after.version='5.8.1'],
+  ['temporary install',h=>h.after.temporary=true]
+]) test('upgrade hop rejects '+name, () => {
+  const hop=chainHop();mutate(hop);assert.throws(()=>assertUpgradeHop(hop));
 });
